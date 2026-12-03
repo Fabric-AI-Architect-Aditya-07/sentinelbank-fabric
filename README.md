@@ -1,0 +1,110 @@
+# SentinelBank — AML & Fraud Triage Platform on Microsoft Fabric
+
+> An end-to-end, governed financial-crime analytics platform built on Microsoft Fabric: real-time transaction monitoring, ML-based alert prioritisation and an AI investigator copilot.
+
+![status](https://img.shields.io/badge/status-MVP%20in%20progress-orange) ![platform](https://img.shields.io/badge/platform-Microsoft%20Fabric-0078D4)
+
+---
+
+## 1. Problem
+
+Rule-based Anti-Money-Laundering (AML) systems are known for very high false-positive rates. Investigators spend hours clearing harmless alerts while real laundering patterns slip through. At the same time, a bank that acquires a mobile-wallet business ends up with **two transaction systems, two schemas and no single view of risk**.
+
+**SentinelBank** addresses this by:
+
+- Unifying core-banking and mobile-wallet transactions into one **canonical transaction model**
+- Detecting suspicious activity in **near real time** with KQL rules
+- **Re-ranking alerts with ML** so investigators work the riskiest cases first
+- Giving investigators an **AI copilot** (Claude + a custom MCP server) that summarises cases on demand
+- Doing all of this with **governance built in**: PII masking, row/object-level security, Git-based CI/CD
+
+## 2. Architecture
+
+```mermaid
+flowchart LR
+    subgraph Sources
+        A[Azure SQL<br/>core banking] -->|Mirroring| L
+        B[IBM AML transactions] -->|Replay → Eventstream| E
+        C[PaySim mobile wallet] -->|Pipeline| L
+        D[ECB FX rates] -->|Pipeline| L
+    end
+
+    subgraph Fabric[Microsoft Fabric — OneLake]
+        E[Eventhouse<br/>KQL real-time rules]
+        L[Lakehouse<br/>Bronze → Silver]
+        W[Warehouse<br/>Gold star schema]
+        M[Notebook + MLflow<br/>alert risk model]
+        L --> W
+        E --> W
+        W --> M --> W
+    end
+
+    subgraph Serving
+        P[Power BI<br/>Direct Lake]
+        X[MCP server] --> Cl[Claude Desktop<br/>Investigator Copilot]
+    end
+
+    W --> P
+    W --> X
+```
+
+## 3. Tech stack
+
+| Layer | Tools |
+|---|---|
+| Sources | Azure SQL Database (free offer), ADLS Gen2, public APIs |
+| Ingestion | Fabric Mirroring, Data Factory pipelines, Eventstream |
+| Storage & compute | OneLake, Lakehouse (Delta), Warehouse, Eventhouse (KQL) |
+| Engineering | PySpark, T-SQL, KQL, Python |
+| ML / AI | MLflow, LightGBM, Claude, Model Context Protocol (MCP) |
+| BI | Power BI (Direct Lake, PBIP/TMDL, RLS/OLS) |
+| Governance & DevOps | Workspace roles, OneLake security, Purview hub, Git integration, deployment pipelines, GitHub Actions |
+
+## 4. Data
+
+All data is public or synthetic. Raw files are **not** stored in this repo — see [`data/README.md`](data/README.md).
+
+| Dataset | Use |
+|---|---|
+| IBM Transactions for AML (HI-Small) | Core-banking transactions with laundering labels |
+| PaySim | Mobile-wallet transactions with fraud labels |
+| ECB FX reference rates | Currency normalisation |
+
+## 5. Repository structure
+
+```
+├─ data/            sample data + data source documentation
+├─ docs/adr/        Architecture Decision Records
+├─ docs/architecture/ diagrams
+├─ sql/azure-sql/   core-banking source schema
+├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
+├─ fabric/kql/      real-time detection rules
+├─ scripts/         data download, seeding and replay scripts
+└─ powerbi/         semantic model and reports (PBIP)
+```
+
+## 6. Roadmap
+
+**Phase 1 — MVP**
+- [x] Repo scaffold, data samples, data documentation
+- [ ] Azure SQL core-banking source + Fabric Mirroring
+- [ ] Bronze → Silver → Gold medallion, canonical transaction model
+- [ ] Real-time ingestion and KQL detection rules
+- [ ] ML alert re-ranking vs rules-only baseline
+- [ ] Direct Lake semantic model with RLS + triage report
+- [ ] MCP server + Claude investigator copilot
+- [ ] Dev → Prod deployment pipeline with Git integration
+
+**Phase 2**
+- [ ] CFPB complaints intelligence (NLP)
+- [ ] Infrastructure as Code (Bicep) + PBIP pull-request validation in CI
+- [ ] Activator alerts, Purview labelling and lineage write-up
+
+## 7. Architecture decisions
+
+See [`docs/adr/`](docs/adr/).
+
+## 8. Author
+
+**Aditya Ahire** — BI / Fabric Architect
+Certifications: PL-300 · DP-600 · DP-700

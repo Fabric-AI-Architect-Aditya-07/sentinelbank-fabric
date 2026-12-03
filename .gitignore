@@ -1,0 +1,25 @@
+# --- Data: raw files never go to Git ---
+data/raw/
+*.parquet
+
+# --- Secrets ---
+.env
+*.env
+kaggle.json
+**/secrets/
+
+# --- Python ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# --- Power BI project (PBIP) local files ---
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.vscode/settings.json
