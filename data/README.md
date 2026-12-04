@@ -24,4 +24,4 @@ data/
 | File | How it was made |
 |---|---|
 | `aml_accounts_sample.csv` | 10,000 accounts randomly sampled from `HI-Small_accounts.csv` (`random_state=42`). Entity-type mix matches the full file. |
-| `aml_trans_sample.csv` | All transactions where either side is an account in `aml_accounts_sample.csv`, so joins stay valid. |
+| `aml_trans_sample.csv` | All transactions where either side is an account in `aml_accounts_sample.csv`, so joins stay valid: 176,402 rows (3.5% of `HI-Small_Trans.csv`), 168 labelled as laundering. Rebuild with `python scripts/make_samples.py`. |
