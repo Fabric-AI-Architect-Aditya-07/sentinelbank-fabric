@@ -2,7 +2,7 @@
 
 > An end-to-end, governed financial-crime analytics platform built on Microsoft Fabric: real-time transaction monitoring, ML-based alert prioritisation and an AI investigator copilot.
 
-![status](https://img.shields.io/badge/status-MVP%20in%20progress-orange) ![platform](https://img.shields.io/badge/platform-Microsoft%20Fabric-0078D4)
+![status](https://img.shields.io/badge/status-MVP%20in%20progress-orange) ![platform](https://img.shields.io/badge/platform-Microsoft%20Fabric-0078D4) [![CI](https://github.com/Fabric-AI-Architect-Aditya-07/sentinelbank-fabric/actions/workflows/ci.yml/badge.svg)](https://github.com/Fabric-AI-Architect-Aditya-07/sentinelbank-fabric/actions/workflows/ci.yml)
 
 ---
 
@@ -73,21 +73,38 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ## 5. Repository structure
 
 ```
+├─ .github/workflows/ CI: seed dry run + sample data tests
 ├─ data/            sample data + data source documentation
 ├─ docs/adr/        Architecture Decision Records
 ├─ docs/architecture/ diagrams
+├─ docs/setup-*.md  step-by-step environment setup guides
 ├─ sql/azure-sql/   core-banking source schema
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
-├─ scripts/         data download, seeding and replay scripts
+├─ scripts/         data sampling, seeding and replay scripts
+├─ tests/           data tests (no database needed)
 └─ powerbi/         semantic model and reports (PBIP)
 ```
 
-## 6. Roadmap
+## 6. Getting started
+
+```powershell
+git clone https://github.com/Fabric-AI-Architect-Aditya-07/sentinelbank-fabric.git
+cd sentinelbank-fabric
+py -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m unittest discover -s tests -v          # sample data checks
+python scripts/seed_core_banking.py --dry-run    # validate the core-banking load
+```
+
+To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md).
+
+## 7. Roadmap
 
 **Phase 1 — MVP**
 - [x] Repo scaffold, data samples, data documentation
-- [ ] Azure SQL core-banking source + Fabric Mirroring
+- [x] Sample data tests in CI (GitHub Actions)
+- [ ] Azure SQL core-banking source + Fabric Mirroring *(in progress: schema, seed script and [setup guide](docs/setup-azure-sql.md) ready)*
 - [ ] Bronze → Silver → Gold medallion, canonical transaction model
 - [ ] Real-time ingestion and KQL detection rules
 - [ ] ML alert re-ranking vs rules-only baseline
@@ -100,11 +117,11 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 - [ ] Infrastructure as Code (Bicep) + PBIP pull-request validation in CI
 - [ ] Activator alerts, Purview labelling and lineage write-up
 
-## 7. Architecture decisions
+## 8. Architecture decisions
 
 See [`docs/adr/`](docs/adr/).
 
-## 8. Author
+## 9. Author
 
 **Aditya Ahire** — BI / Fabric Architect
 Certifications: PL-300 · DP-600 · DP-700
