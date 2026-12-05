@@ -76,13 +76,15 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ .github/workflows/ CI: seed dry run + sample data tests
 ├─ data/            sample data + data source documentation
 ├─ docs/adr/        Architecture Decision Records
+├─ docs/data-dictionary/ column-level table definitions
 ├─ docs/architecture/ diagrams
 ├─ docs/setup-*.md  step-by-step environment setup guides
 ├─ sql/azure-sql/   core-banking source schema
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
-├─ tests/           data tests (no database needed)
+├─ src/sentinelbank/ shared Python: canonical transaction mappings
+├─ tests/           data and mapping tests (no database needed)
 └─ powerbi/         semantic model and reports (PBIP)
 ```
 
@@ -93,7 +95,7 @@ git clone https://github.com/Fabric-AI-Architect-Aditya-07/sentinelbank-fabric.g
 cd sentinelbank-fabric
 py -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m unittest discover -s tests -v          # sample data checks
+python -m unittest discover -s tests -v          # sample data + mapping tests
 python scripts/seed_core_banking.py --dry-run    # validate the core-banking load
 ```
 
@@ -104,8 +106,9 @@ To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-
 **Phase 1 — MVP**
 - [x] Repo scaffold, data samples, data documentation
 - [x] Sample data tests in CI (GitHub Actions)
+- [x] Canonical transaction model: design (ADR-002), data dictionary, source mappings and unit tests
 - [ ] Azure SQL core-banking source + Fabric Mirroring *(in progress: schema, seed script and [setup guide](docs/setup-azure-sql.md) ready)*
-- [ ] Bronze → Silver → Gold medallion, canonical transaction model
+- [ ] Bronze → Silver → Gold medallion, canonical transaction model *(in progress: [ADR-002](docs/adr/ADR-002-canonical-transaction-model.md), [data dictionary](docs/data-dictionary/fact_transaction.md) and IBM AML + PaySim mappings in [`src/sentinelbank/canonical.py`](src/sentinelbank/canonical.py) ready)*
 - [ ] Real-time ingestion and KQL detection rules
 - [ ] ML alert re-ranking vs rules-only baseline
 - [ ] Direct Lake semantic model with RLS + triage report
