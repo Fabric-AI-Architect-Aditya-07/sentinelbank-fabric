@@ -84,7 +84,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
-├─ src/sentinelbank/ shared Python: canonical transaction mappings
+├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold build
 ├─ tests/           data and mapping tests (no database needed)
 └─ powerbi/         semantic model and reports (PBIP)
 ```
@@ -110,8 +110,9 @@ To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-
 - [x] Repo scaffold, data samples, data documentation
 - [x] Sample data tests in CI (GitHub Actions)
 - [x] Canonical transaction model: design (ADR-002), data dictionary, source mappings and unit tests
+- [x] Local Silver + Gold build with data quality checks, run in CI on pandas 2.2 and latest
 - [ ] Azure SQL core-banking source + Fabric Mirroring *(in progress: schema, seed script and [setup guide](docs/setup-azure-sql.md) ready)*
-- [ ] Bronze → Silver → Gold medallion, canonical transaction model *(in progress: [ADR-002](docs/adr/ADR-002-canonical-transaction-model.md), [data dictionary](docs/data-dictionary/fact_transaction.md) and IBM AML + PaySim mappings in [`src/sentinelbank/canonical.py`](src/sentinelbank/canonical.py) ready)*
+- [ ] Bronze → Silver → Gold medallion, canonical transaction model *(in progress: Silver mappings + [data quality checks](src/sentinelbank/quality.py) and the Gold [star schema](sql/fabric-warehouse/01_gold_schema.sql) run locally; next: Fabric notebooks and Warehouse load)*
 - [ ] Real-time ingestion and KQL detection rules
 - [ ] ML alert re-ranking vs rules-only baseline
 - [ ] Direct Lake semantic model with RLS + triage report

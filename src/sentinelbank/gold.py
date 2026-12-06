@@ -44,9 +44,9 @@ def build_dim_date(fact: pd.DataFrame) -> pd.DataFrame:
         "month": days.dt.month.astype("int64"),
         "month_name": days.dt.month_name(),
         "day": days.dt.day.astype("int64"),
-        "day_of_week": (days.dt.dayofweek + 1).astype("int64"),  # 1 = Monday
+        "day_of_week": (days.dt.day_of_week + 1).astype("int64"),  # 1 = Monday
         "day_name": days.dt.day_name(),
-        "is_weekend": days.dt.dayofweek >= 5,
+        "is_weekend": days.dt.day_of_week >= 5,
     })
 
 
