@@ -97,6 +97,7 @@ py -m venv .venv; .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m unittest discover -s tests -v          # sample data + mapping tests
 python scripts/seed_core_banking.py --dry-run    # validate the core-banking load
+python scripts/build_silver.py                   # sample → Silver fact_transaction + data quality report
 ```
 
 To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md).

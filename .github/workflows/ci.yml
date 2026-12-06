@@ -33,5 +33,8 @@ jobs:
       - name: Seed script dry run (no database)
         run: python scripts/seed_core_banking.py --dry-run
 
+      - name: Build Silver from the sample (with data quality checks)
+        run: python scripts/build_silver.py
+
       - name: Data and mapping tests
         run: python -m unittest discover -s tests -v

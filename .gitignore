@@ -1,5 +1,7 @@
 # --- Data: raw files never go to Git ---
 data/raw/
+data/silver*/
+data/gold*/
 *.parquet
 
 # --- Secrets ---
