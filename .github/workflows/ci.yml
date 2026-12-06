@@ -36,5 +36,8 @@ jobs:
       - name: Build Silver from the sample (with data quality checks)
         run: python scripts/build_silver.py
 
+      - name: Build Gold star schema from the sample
+        run: python scripts/build_gold.py
+
       - name: Data and mapping tests
         run: python -m unittest discover -s tests -v

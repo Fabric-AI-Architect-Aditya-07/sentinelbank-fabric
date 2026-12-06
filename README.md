@@ -80,6 +80,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ docs/architecture/ diagrams
 ├─ docs/setup-*.md  step-by-step environment setup guides
 ├─ sql/azure-sql/   core-banking source schema
+├─ sql/fabric-warehouse/ Gold star schema (T-SQL)
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
@@ -98,6 +99,7 @@ pip install -r requirements.txt
 python -m unittest discover -s tests -v          # sample data + mapping tests
 python scripts/seed_core_banking.py --dry-run    # validate the core-banking load
 python scripts/build_silver.py                   # sample → Silver fact_transaction + data quality report
+python scripts/build_gold.py                     # sample → Gold star schema (dims + fact)
 ```
 
 To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md).

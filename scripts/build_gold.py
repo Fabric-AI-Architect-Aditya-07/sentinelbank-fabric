@@ -1,0 +1,54 @@
+"""
+Build the Gold star schema locally, with no Fabric or Azure needed.
+
+Builds Silver in memory from the source files (same steps and data quality
+checks as build_silver.py), then writes one CSV per Gold table.
+
+Output (git-ignored):
+    data/gold/dim_date.csv
+    data/gold/dim_currency.csv
+    data/gold/dim_party.csv.gz
+    data/gold/fact_transaction.csv.gz
+
+Usage (PowerShell):
+    python scripts/build_gold.py                                  # IBM AML sample only
+    python scripts/build_gold.py --paysim data/raw/PaySim.csv     # add PaySim
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from build_silver import DEFAULT_IBM, build_silver  # noqa: E402
+from sentinelbank.gold import build_gold  # noqa: E402
+
+DEFAULT_OUT = "data/gold"
+SMALL_TABLES = {"dim_date", "dim_currency"}  # written uncompressed
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--ibm", default=DEFAULT_IBM, help="IBM AML transactions CSV ('' to skip)")
+    parser.add_argument("--paysim", default=None, help="PaySim CSV (optional)")
+    parser.add_argument("--out", default=DEFAULT_OUT, help="Output folder")
+    args = parser.parse_args(argv)
+
+    silver, _ = build_silver(args.ibm or None, args.paysim)
+    tables = build_gold(silver)
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    for name, frame in tables.items():
+        path = out / (f"{name}.csv" if name in SMALL_TABLES else f"{name}.csv.gz")
+        frame.to_csv(path, index=False, date_format="%Y-%m-%d %H:%M:%S")
+        print(f"  {name:<17} {len(frame):>9,} rows -> {path}")
+
+
+if __name__ == "__main__":
+    main()
