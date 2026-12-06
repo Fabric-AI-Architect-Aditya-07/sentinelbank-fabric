@@ -10,7 +10,12 @@ permissions:
 
 jobs:
   test:
+    name: test (pandas ${{ matrix.pandas }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        pandas: ["2.2.*", "latest"]
     steps:
       - uses: actions/checkout@v5
 
@@ -20,10 +25,13 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -r requirements.txt
+        run: |
+          pip install -r requirements.txt
+          if [ "${{ matrix.pandas }}" != "latest" ]; then pip install "pandas==${{ matrix.pandas }}" "numpy<2.2"; fi
+          python -c "import pandas; print('pandas', pandas.__version__)"
 
       - name: Seed script dry run (no database)
         run: python scripts/seed_core_banking.py --dry-run
 
-      - name: Sample data tests
+      - name: Data and mapping tests
         run: python -m unittest discover -s tests -v

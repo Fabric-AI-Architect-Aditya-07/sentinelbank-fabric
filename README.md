@@ -73,7 +73,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ## 5. Repository structure
 
 ```
-├─ .github/workflows/ CI: seed dry run + sample data tests
+├─ .github/workflows/ CI: seed dry run + tests on pandas 2.2 and latest
 ├─ data/            sample data + data source documentation
 ├─ docs/adr/        Architecture Decision Records
 ├─ docs/data-dictionary/ column-level table definitions
