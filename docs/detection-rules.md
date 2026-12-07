@@ -37,3 +37,15 @@ All rules:
 - **Suspicious recall:** share of suspicious transactions linked to at least one alert
 
 These are the numbers the ML re-ranking model must beat.
+
+### Baseline on the IBM AML sample (176,402 transactions, 168 suspicious)
+
+| Rule | Alerts | Alert precision | Suspicious caught | Recall |
+|---|---:|---:|---:|---:|
+| `STRUCTURING` | 28 | 3.6% | 1 | 0.6% |
+| `FAN_OUT` | 1,158 | 0.9% | 11 | 6.5% |
+| `FAN_IN` | 137 | 7.3% | 16 | 9.5% |
+| `PASS_THROUGH` | 117 | 2.6% | 6 | 3.6% |
+| **All rules** | **1,440** | **1.7%** | **33** | **19.6%** |
+
+About 98 of every 100 alerts are false positives and four in five suspicious transactions are missed: the gap the ML model is for. Pinned in `tests/test_rules.py`, so a rule change that moves these numbers fails CI until the table is updated.

@@ -84,7 +84,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
-├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold build
+├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, detection rules
 ├─ tests/           data and mapping tests (no database needed)
 └─ powerbi/         semantic model and reports (PBIP)
 ```
@@ -100,6 +100,7 @@ python -m unittest discover -s tests -v          # sample data + mapping tests
 python scripts/seed_core_banking.py --dry-run    # validate the core-banking load
 python scripts/build_silver.py                   # sample → Silver fact_transaction + data quality report
 python scripts/build_gold.py                     # sample → Gold star schema (dims + fact)
+python scripts/run_rules.py                      # sample → alerts + rules-only baseline metrics
 ```
 
 To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md).
@@ -111,9 +112,10 @@ To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-
 - [x] Sample data tests in CI (GitHub Actions)
 - [x] Canonical transaction model: design (ADR-002), data dictionary, source mappings and unit tests
 - [x] Local Silver + Gold build with data quality checks, run in CI on pandas 2.2 and latest
+- [x] Rules-only detection baseline: 4 typology rules ([catalogue](docs/detection-rules.md)), KQL functions, scored in CI
 - [ ] Azure SQL core-banking source + Fabric Mirroring *(in progress: schema, seed script and [setup guide](docs/setup-azure-sql.md) ready)*
 - [ ] Bronze → Silver → Gold medallion, canonical transaction model *(in progress: Silver mappings + [data quality checks](src/sentinelbank/quality.py) and the Gold [star schema](sql/fabric-warehouse/01_gold_schema.sql) run locally; next: Fabric notebooks and Warehouse load)*
-- [ ] Real-time ingestion and KQL detection rules
+- [ ] Real-time ingestion and KQL detection rules *(in progress: [ADR-003](docs/adr/ADR-003-detection-rules.md), [rule functions](fabric/kql/) and a baseline of 1,440 alerts / 19.6% recall on the sample ready; next: Eventstream replay)*
 - [ ] ML alert re-ranking vs rules-only baseline
 - [ ] Direct Lake semantic model with RLS + triage report
 - [ ] MCP server + Claude investigator copilot

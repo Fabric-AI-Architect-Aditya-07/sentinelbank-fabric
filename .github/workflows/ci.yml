@@ -39,5 +39,8 @@ jobs:
       - name: Build Gold star schema from the sample
         run: python scripts/build_gold.py
 
+      - name: Rules-only detection baseline on the sample
+        run: python scripts/run_rules.py
+
       - name: Data and mapping tests
         run: python -m unittest discover -s tests -v
