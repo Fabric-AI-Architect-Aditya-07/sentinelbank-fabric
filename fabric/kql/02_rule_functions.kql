@@ -1,0 +1,79 @@
+// SentinelBank — detection rules as stored functions (ADR-003)
+// Thresholds and rule IDs match src/sentinelbank/rules.py and docs/detection-rules.md.
+// Every rule works on one party over one calendar day (UTC) and ignores self-transfers.
+// .create-or-alter is safe to re-run.
+
+// Transactions in the lookback window, with amount_usd and day added.
+.create-or-alter function with (folder = "rules", docstring = "Transactions with amount_usd, self-transfers removed")
+PreparedTransactions(lookback: timespan) {
+    Transactions
+    | where event_ts >= startofday(ago(lookback))
+    | where payer_party_key != payee_party_key
+    | lookup kind = leftouter FxRates on $left.currency_sent == $right.currency_code
+    | extend amount_usd = todouble(amount_sent) * rate_to_usd, day = startofday(event_ts)
+    | project transaction_id, day, payer_party_key, payee_party_key, amount_usd
+}
+
+// STRUCTURING: 3+ payments of 8,000–9,999.99 USD by one payer in a day.
+.create-or-alter function with (folder = "rules")
+Rule_Structuring(lookback: timespan) {
+    PreparedTransactions(lookback)
+    | where amount_usd >= 8000.0 and amount_usd < 10000.0
+    | summarize txn_count = count(), total_amount_usd = sum(amount_usd), ids = make_set(transaction_id)
+        by party_key = payer_party_key, alert_date = day
+    | where txn_count >= 3
+    | extend rule_id = "STRUCTURING"
+}
+
+// FAN_OUT: one payer pays 5+ distinct payees in a day.
+.create-or-alter function with (folder = "rules")
+Rule_FanOut(lookback: timespan) {
+    PreparedTransactions(lookback)
+    | summarize payees = count_distinct(payee_party_key), txn_count = count(),
+                total_amount_usd = sum(amount_usd), ids = make_set(transaction_id)
+        by party_key = payer_party_key, alert_date = day
+    | where payees >= 5
+    | extend rule_id = "FAN_OUT"
+    | project-away payees
+}
+
+// FAN_IN: one payee is paid by 5+ distinct payers in a day.
+.create-or-alter function with (folder = "rules")
+Rule_FanIn(lookback: timespan) {
+    PreparedTransactions(lookback)
+    | summarize payers = count_distinct(payer_party_key), txn_count = count(),
+                total_amount_usd = sum(amount_usd), ids = make_set(transaction_id)
+        by party_key = payee_party_key, alert_date = day
+    | where payers >= 5
+    | extend rule_id = "FAN_IN"
+    | project-away payers
+}
+
+// PASS_THROUGH: a party receives 10,000+ USD and sends 80–120% of it out the same day.
+.create-or-alter function with (folder = "rules")
+Rule_PassThrough(lookback: timespan) {
+    let tx = materialize(PreparedTransactions(lookback));
+    let inflow  = tx | summarize in_usd  = sum(amount_usd) by party_key = payee_party_key, alert_date = day;
+    let outflow = tx | summarize out_usd = sum(amount_usd) by party_key = payer_party_key, alert_date = day;
+    let hits = inflow
+        | join kind = inner outflow on party_key, alert_date
+        | where in_usd >= 10000.0 and out_usd between ((0.8 * in_usd) .. (1.2 * in_usd))
+        | project party_key, alert_date;
+    union
+        (tx | project transaction_id, amount_usd, party_key = payee_party_key, alert_date = day),
+        (tx | project transaction_id, amount_usd, party_key = payer_party_key, alert_date = day)
+    | join kind = inner hits on party_key, alert_date
+    | summarize txn_count = count_distinct(transaction_id), total_amount_usd = sum(amount_usd), ids = make_set(transaction_id)
+        by party_key, alert_date
+    | extend rule_id = "PASS_THROUGH"
+}
+
+// All rules, in the Alerts table shape. alert_id matches the pandas reference:
+// "ALR-" + first 20 hex chars of SHA-1 over "<rule_id>|<party_key>|<yyyy-MM-dd>".
+.create-or-alter function with (folder = "rules", docstring = "Every rule, shaped like the Alerts table")
+DetectAlerts(lookback: timespan) {
+    union Rule_Structuring(lookback), Rule_FanOut(lookback), Rule_FanIn(lookback), Rule_PassThrough(lookback)
+    | extend alert_id = strcat("ALR-", substring(hash_sha1(strcat(rule_id, "|", party_key, "|", format_datetime(alert_date, "yyyy-MM-dd"))), 0, 20))
+    | extend transaction_ids = strcat_array(array_sort_asc(ids), ";")
+    | project alert_id, rule_id, party_key, alert_date, txn_count, total_amount_usd, transaction_ids, detected_at = now()
+}

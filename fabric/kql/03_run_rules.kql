@@ -1,0 +1,22 @@
+// SentinelBank — running the rules and checking them against the baseline
+// Run each block on its own in a KQL queryset.
+
+// 1. Append new alerts. Schedule this (e.g. every 5 minutes, lookback 1d);
+//    the anti-join keeps alerts already raised from being added twice.
+.set-or-append Alerts <|
+    DetectAlerts(1d)
+    | join kind = leftanti (Alerts | project alert_id) on alert_id
+
+// 2. Alerts per rule — compare with `python scripts/run_rules.py` on the same data.
+Alerts
+| summarize alerts = count(), transactions = sum(txn_count) by rule_id
+| order by rule_id asc
+
+// 3. Baseline scoring against the ground-truth label (scoring only; rules never read it).
+let suspicious = Transactions | where is_suspicious | distinct transaction_id;
+Alerts
+| mv-expand transaction_id = split(transaction_ids, ";") to typeof(string)
+| join kind = leftouter (suspicious | extend hit = true) on transaction_id
+| summarize has_suspicious = countif(hit == true) > 0 by alert_id, rule_id
+| summarize alerts = count(), alerts_with_suspicious = countif(has_suspicious) by rule_id
+| extend alert_precision = round(todouble(alerts_with_suspicious) / alerts, 3)

@@ -1,0 +1,51 @@
+// SentinelBank — Eventhouse tables for real-time detection (ADR-003)
+// Run each command in a KQL queryset against the SentinelBank KQL database.
+// .create-merge is safe to re-run.
+
+// Streamed transactions, same columns as silver.fact_transaction (ADR-002).
+.create-merge table Transactions (
+    transaction_id: string,
+    source_system: string,
+    source_row_number: long,
+    channel: string,
+    event_ts: datetime,
+    event_date: datetime,
+    txn_type: string,
+    source_txn_type: string,
+    payer_party_key: string,
+    payer_bank_id: int,
+    payer_account_id: string,
+    payee_party_key: string,
+    payee_bank_id: int,
+    payee_account_id: string,
+    payee_party_type: string,
+    amount_sent: decimal,
+    currency_sent: string,
+    amount_received: decimal,
+    currency_received: string,
+    payer_balance_before: decimal,
+    payer_balance_after: decimal,
+    payee_balance_before: decimal,
+    payee_balance_after: decimal,
+    is_suspicious: bool,
+    is_flagged_by_source: bool
+)
+
+// Rate to USD per currency. Loaded from the implied rates (src/sentinelbank/fx.py)
+// until the ECB FX pipeline exists.
+.create-merge table FxRates (
+    currency_code: string,
+    rate_to_usd: real
+)
+
+// One row per rule, party and day — same shape as the pandas alerts.
+.create-merge table Alerts (
+    alert_id: string,
+    rule_id: string,
+    party_key: string,
+    alert_date: datetime,
+    txn_count: long,
+    total_amount_usd: real,
+    transaction_ids: string,
+    detected_at: datetime
+)
