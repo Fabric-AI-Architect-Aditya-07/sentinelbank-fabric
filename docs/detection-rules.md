@@ -1,0 +1,39 @@
+# Detection rule catalogue
+
+Rules-only baseline for SentinelBank. Design: [ADR-003](adr/ADR-003-detection-rules.md). Reference implementation: [`src/sentinelbank/rules.py`](../src/sentinelbank/rules.py). Real-time version: [`fabric/kql/`](../fabric/kql/).
+
+All rules:
+
+- run on `silver.fact_transaction`, one party over one calendar day (UTC)
+- compare amounts in USD (`amount_usd` = `amount_sent` × rate to USD)
+- ignore self-transfers (payer = payee)
+- raise at most one alert per rule, party and day
+
+| Rule ID | Typology | Fires when | Party | Transactions linked to the alert |
+|---|---|---|---|---|
+| `STRUCTURING` | Splitting cash to stay under a reporting threshold | 3 or more payments of **8,000–9,999.99 USD** by one payer in a day | Payer | The payments in that band |
+| `FAN_OUT` | Spreading funds across many accounts | One payer pays **5 or more distinct payees** in a day | Payer | All of that payer's payments that day |
+| `FAN_IN` | Collecting funds from many accounts | One payee is paid by **5 or more distinct payers** in a day | Payee | All payments to that payee that day |
+| `PASS_THROUGH` | Money mule / rapid in-out | A party receives **10,000 USD or more** and sends out **80–120%** of it the same day | Party | Its incoming and outgoing payments that day |
+
+## Alert record
+
+| Column | Meaning |
+|---|---|
+| `alert_id` | `ALR-` + 20 hex chars of SHA-1 over rule, party and day |
+| `rule_id` | One of the IDs above |
+| `party_key` | The payer, payee or party named in the table |
+| `alert_date` | The day the pattern happened |
+| `txn_count` | Transactions linked to the alert |
+| `total_amount_usd` | Sum of their `amount_usd` |
+| `transaction_ids` | The linked `transaction_id` values, separated by `;` |
+
+## Baseline metrics
+
+`python scripts/run_rules.py` scores the rules against the ground-truth label:
+
+- **Alerts:** number of alerts raised
+- **Alert precision:** share of alerts that include at least one suspicious transaction
+- **Suspicious recall:** share of suspicious transactions linked to at least one alert
+
+These are the numbers the ML re-ranking model must beat.
