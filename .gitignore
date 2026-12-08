@@ -3,6 +3,7 @@ data/raw/
 data/silver*/
 data/gold*/
 data/alerts*/
+data/stream*/
 *.parquet
 
 # --- Secrets ---

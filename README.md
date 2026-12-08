@@ -101,6 +101,7 @@ python scripts/seed_core_banking.py --dry-run    # validate the core-banking loa
 python scripts/build_silver.py                   # sample → Silver fact_transaction + data quality report
 python scripts/build_gold.py                     # sample → Gold star schema (dims + fact)
 python scripts/run_rules.py                      # sample → alerts + rules-only baseline metrics
+python scripts/replay_transactions.py            # sample → real-time event stream (JSON Lines)
 ```
 
 To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md).

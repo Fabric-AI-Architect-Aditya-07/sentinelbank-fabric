@@ -42,5 +42,8 @@ jobs:
       - name: Rules-only detection baseline on the sample
         run: python scripts/run_rules.py
 
+      - name: Replay the sample as a stream (file sink)
+        run: python scripts/replay_transactions.py
+
       - name: Data and mapping tests
         run: python -m unittest discover -s tests -v
