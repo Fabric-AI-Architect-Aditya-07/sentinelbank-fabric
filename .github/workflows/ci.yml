@@ -42,6 +42,9 @@ jobs:
       - name: Rules-only detection baseline on the sample
         run: python scripts/run_rules.py
 
+      - name: ML re-ranking must beat the rules-only queues
+        run: python scripts/rerank_alerts.py --check
+
       - name: Replay the sample as a stream (file sink)
         run: python scripts/replay_transactions.py
 
