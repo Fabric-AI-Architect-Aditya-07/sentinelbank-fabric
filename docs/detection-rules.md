@@ -49,3 +49,24 @@ These are the numbers the ML re-ranking model must beat.
 | **All rules** | **1,440** | **1.7%** | **33** | **19.6%** |
 
 About 98 of every 100 alerts are false positives and four in five suspicious transactions are missed: the gap the ML model is for. Pinned in `tests/test_rules.py`, so a rule change that moves these numbers fails CI until the table is updated.
+
+## ML re-ranking
+
+The rules decide which alerts exist; a model decides the order they are worked in. Design: [ADR-005](adr/ADR-005-ml-alert-reranking.md). Code: [`features.py`](../src/sentinelbank/features.py), [`rerank.py`](../src/sentinelbank/rerank.py), [`scripts/rerank_alerts.py`](../scripts/rerank_alerts.py).
+
+- A logistic regression scores every transaction from features known by the end of its day.
+- An alert's `ml_score` is its highest linked transaction score; `ml_top_transaction_id` names that transaction.
+- Trained on 1–6 Sep 2022, compared only on alerts raised after 6 Sep (567 alerts, 16 with a suspicious transaction).
+
+### Held-out results on the IBM AML sample
+
+| Queue sorted by | Average precision | Precision in top 25 | Precision in top 50 | Recall in top 100 |
+|---|---:|---:|---:|---:|
+| **ML score** | **0.39** | **24%** | **22%** | **81%** (13 of 16) |
+| Rules only: total amount | 0.19 | 20% | 10% | 31% (5 of 16) |
+| Rules only: transaction count | 0.18 | 12% | 8% | 25% (4 of 16) |
+| Random order (expected) | 0.03 | 3% | 3% | 18% |
+
+Working the first 100 alerts of the ML queue finds 13 of the 16 suspicious alerts, against 5 when sorted by amount. Only 16 positives are held out, so treat this as a sanity check rather than a performance claim. CI runs `python scripts/rerank_alerts.py --check`, which fails if the model stops beating both rules-only queues; the numbers are pinned in `tests/test_rerank.py`.
+
+The strongest pulls (standardised coefficients, `data/alerts/coefficients.csv`): many distinct payees for the payer that day (up), many payments by the payer that day without new payees (down), and ACH payments (up). Scores rank alerts; they are not probabilities and must not be shown as a chance of laundering.

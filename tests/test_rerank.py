@@ -7,7 +7,10 @@ Unit tests for the re-ranking model, alert scoring and ranking metrics (ADR-005)
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 import numpy as np
@@ -15,7 +18,10 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
+
+import rerank_alerts  # noqa: E402
 
 from sentinelbank.rerank import LogisticModel, label_alerts, ranking_metrics, score_alerts  # noqa: E402
 from sentinelbank.rules import run_rules  # noqa: E402
@@ -112,6 +118,46 @@ class RankingMetricsTest(unittest.TestCase):
         self.assertEqual(m["precision_at_1"], 0.0)
         empty = ranking_metrics(pd.Series([0.5]), pd.Series([False]), ks=(1,))
         self.assertEqual((empty["average_precision"], empty["recall_at_1"]), (0.0, 0.0))
+
+
+class SampleRerankTest(unittest.TestCase):
+    """End to end on the IBM AML sample. Pinned like the rules baseline: a change that moves these fails CI."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        with redirect_stdout(StringIO()):
+            cls.metrics = rerank_alerts.main(["--out", cls.tmp.name, "--check"]).set_index("queue")
+        cls.ranked = pd.read_csv(Path(cls.tmp.name, "ranked_alerts.csv.gz"))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def test_outputs(self):
+        for name in ("ranked_alerts.csv.gz", "rerank_metrics.csv", "model.json", "coefficients.csv"):
+            self.assertTrue(Path(self.tmp.name, name).exists(), name)
+        model = LogisticModel.from_json(Path(self.tmp.name, "model.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(model.features), 19)
+
+    def test_every_alert_is_scored_and_ranked_within_its_day(self):
+        self.assertEqual(len(self.ranked), 1_440)
+        self.assertFalse(self.ranked["ml_score"].isna().any())
+        self.assertTrue(self.ranked.groupby("alert_date")["ml_rank_in_day"].apply(lambda r: r.tolist() == list(range(1, len(r) + 1))).all())
+        self.assertTrue(self.ranked.groupby("alert_date")["ml_score"].is_monotonic_decreasing.all())
+
+    def test_held_out_results_are_pinned(self):
+        m = self.metrics
+        self.assertEqual((m.loc["ml_score", "alerts"], m.loc["ml_score", "suspicious_alerts"]), (567, 16))
+        self.assertAlmostEqual(m.loc["ml_score", "average_precision"], 0.3897, places=3)
+        self.assertAlmostEqual(m.loc["rules_by_amount", "average_precision"], 0.1945, places=3)
+        self.assertAlmostEqual(m.loc["rules_by_txn_count", "average_precision"], 0.1801, places=3)
+        self.assertEqual(m.loc["ml_score", "recall_at_100"], 13 / 16)
+        self.assertEqual(m.loc["rules_by_amount", "recall_at_100"], 5 / 16)
+
+    def test_cutoff_after_the_last_suspicious_alert_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "train-until"), redirect_stdout(StringIO()):
+            rerank_alerts.main(["--out", self.tmp.name, "--train-until", "2022-12-31"])
 
 
 if __name__ == "__main__":

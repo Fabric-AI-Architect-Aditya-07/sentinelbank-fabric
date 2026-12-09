@@ -84,7 +84,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
-├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming
+├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking
 ├─ tests/           data and mapping tests (no database needed)
 └─ powerbi/         semantic model and reports (PBIP)
 ```
@@ -103,6 +103,7 @@ python scripts/build_gold.py                     # sample → Gold star schema (
 python scripts/run_rules.py                      # sample → alerts + rules-only baseline metrics
 python scripts/replay_transactions.py            # sample → real-time event stream (JSON Lines)
 python scripts/detect_stream.py --check-against data/alerts/alerts.csv.gz   # streaming rules = batch rules
+python scripts/rerank_alerts.py --check          # ML-ranked alert queue vs rules-only queues
 ```
 
 To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md).
@@ -119,7 +120,7 @@ To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-
 - [ ] Azure SQL core-banking source + Fabric Mirroring *(in progress: schema, seed script and [setup guide](docs/setup-azure-sql.md) ready)*
 - [ ] Bronze → Silver → Gold medallion, canonical transaction model *(in progress: Silver mappings + [data quality checks](src/sentinelbank/quality.py) and the Gold [star schema](sql/fabric-warehouse/01_gold_schema.sql) run locally; next: Fabric notebooks and Warehouse load)*
 - [ ] Real-time ingestion and KQL detection rules *(in progress: [rule functions](fabric/kql/), baseline and [replay script](scripts/replay_transactions.py) ready and checked locally; next: connect Eventstream → Eventhouse in Fabric)*
-- [ ] ML alert re-ranking vs rules-only baseline
+- [x] ML alert re-ranking ([ADR-005](docs/adr/ADR-005-ml-alert-reranking.md)): explainable model that re-orders rule alerts; on held-out days it doubles average precision over the amount-sorted queue ([results](docs/detection-rules.md#ml-re-ranking)), checked in CI
 - [ ] Direct Lake semantic model with RLS + triage report
 - [ ] MCP server + Claude investigator copilot
 - [ ] Dev → Prod deployment pipeline with Git integration
