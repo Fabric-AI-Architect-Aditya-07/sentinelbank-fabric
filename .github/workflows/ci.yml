@@ -51,5 +51,21 @@ jobs:
       - name: Stream alerts must equal batch alerts
         run: python scripts/detect_stream.py --check-against data/alerts/alerts.csv.gz
 
+      - name: Semantic model must match the Warehouse DDL
+        run: python scripts/check_semantic_model.py
+
       - name: Data and mapping tests
         run: python -m unittest discover -s tests -v
+
+  semantic-model:
+    name: semantic model (Microsoft TMDL parser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Load and validate the model
+        run: dotnet run --project tools/validate-tmdl -- powerbi/SentinelBank.SemanticModel/definition

@@ -73,7 +73,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ## 5. Repository structure
 
 ```
-├─ .github/workflows/ CI: seed dry run + tests on pandas 2.2 and latest
+├─ .github/workflows/ CI: pipeline + tests on pandas 2.2 and latest, semantic model validation
 ├─ data/            sample data + data source documentation
 ├─ docs/adr/        Architecture Decision Records
 ├─ docs/data-dictionary/ column-level table definitions
@@ -84,8 +84,9 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
-├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking
-├─ tests/           data and mapping tests (no database needed)
+├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking, model checks
+├─ tests/           data, mapping and model tests (no database needed)
+├─ tools/validate-tmdl/ loads the Power BI model with Microsoft's TMDL parser (.NET)
 └─ powerbi/         semantic model and reports (PBIP)
 ```
 
@@ -99,11 +100,12 @@ pip install -r requirements.txt
 python -m unittest discover -s tests -v          # sample data + mapping tests
 python scripts/seed_core_banking.py --dry-run    # validate the core-banking load
 python scripts/build_silver.py                   # sample → Silver fact_transaction + data quality report
-python scripts/build_gold.py                     # sample → Gold star schema (dims + fact)
+python scripts/build_gold.py                     # sample → Gold star schema (dims, transactions, ranked alerts)
 python scripts/run_rules.py                      # sample → alerts + rules-only baseline metrics
 python scripts/replay_transactions.py            # sample → real-time event stream (JSON Lines)
 python scripts/detect_stream.py --check-against data/alerts/alerts.csv.gz   # streaming rules = batch rules
 python scripts/rerank_alerts.py --check          # ML-ranked alert queue vs rules-only queues
+python scripts/check_semantic_model.py           # Power BI model = Warehouse DDL, security roles hold
 ```
 
 To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md).
@@ -121,7 +123,7 @@ To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-
 - [ ] Bronze → Silver → Gold medallion, canonical transaction model *(in progress: Silver mappings + [data quality checks](src/sentinelbank/quality.py) and the Gold [star schema](sql/fabric-warehouse/01_gold_schema.sql) run locally; next: Fabric notebooks and Warehouse load)*
 - [ ] Real-time ingestion and KQL detection rules *(in progress: [rule functions](fabric/kql/), baseline and [replay script](scripts/replay_transactions.py) ready and checked locally; next: connect Eventstream → Eventhouse in Fabric)*
 - [x] ML alert re-ranking ([ADR-005](docs/adr/ADR-005-ml-alert-reranking.md)): explainable model that re-orders rule alerts; on held-out days it doubles average precision over the amount-sorted queue ([results](docs/detection-rules.md#ml-re-ranking)), checked in CI
-- [ ] Direct Lake semantic model with RLS + triage report
+- [ ] Direct Lake semantic model with RLS + triage report *(in progress: [model](powerbi/SentinelBank.SemanticModel) with measures and 3 security roles ([ADR-006](docs/adr/ADR-006-semantic-model.md)), checked in CI; next: triage report, then test in Fabric)*
 - [ ] MCP server + Claude investigator copilot
 - [ ] Dev → Prod deployment pipeline with Git integration
 
