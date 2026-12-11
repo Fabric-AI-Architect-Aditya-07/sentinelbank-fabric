@@ -1,0 +1,3 @@
+/// Sees every alert, and the ground-truth label used for evaluation.
+role 'AML Manager'
+	modelPermission: read

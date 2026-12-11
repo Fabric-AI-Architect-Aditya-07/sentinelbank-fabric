@@ -1,0 +1,29 @@
+/// Currencies used by either side of a transaction.
+table dim_currency
+
+	column currency_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: currency_code
+
+	column currency_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: currency_name
+
+	column is_crypto
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_crypto
+
+	column is_iso4217
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_iso4217
+
+	partition dim_currency = entity
+		mode: directLake
+		source
+			entityName: dim_currency
+			schemaName: gold
+			expressionSource: DatabaseQuery

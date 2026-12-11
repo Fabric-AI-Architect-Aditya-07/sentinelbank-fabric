@@ -1,0 +1,60 @@
+/// Transactions behind each alert. Secured through the alert, so all of a visible alert's transactions are visible.
+table fact_alert_transaction
+
+	/// Distinct transactions behind the selected alerts.
+	measure 'Linked Transactions' = DISTINCTCOUNT(fact_alert_transaction[transaction_id])
+		formatString: #,0
+
+	/// Sum over alert and transaction pairs. A transaction in two alerts counts twice.
+	measure 'Linked Amount USD' = SUM(fact_alert_transaction[amount_usd])
+		formatString: #,0
+
+	column alert_id
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: alert_id
+
+	column transaction_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: transaction_id
+
+	column event_ts
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		summarizeBy: none
+		sourceColumn: event_ts
+
+	column txn_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: txn_type
+
+	/// OUT when the alerted party pays, IN when it is paid.
+	column direction
+		dataType: string
+		summarizeBy: none
+		sourceColumn: direction
+
+	column counterparty_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: counterparty_key
+
+	column amount_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: amount_usd
+
+	column is_top_transaction
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_top_transaction
+
+	partition fact_alert_transaction = entity
+		mode: directLake
+		source
+			entityName: fact_alert_transaction
+			schemaName: gold
+			expressionSource: DatabaseQuery

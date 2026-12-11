@@ -1,0 +1,21 @@
+/// Sees parties at the banks listed for the user in gold.security_user_bank. No row there means no access.
+role 'Bank Investigator'
+	modelPermission: read
+
+	tablePermission dim_party =
+			dim_party[source_system] = "IBM_AML"
+				&& dim_party[bank_id]
+					IN CALCULATETABLE(
+						VALUES(security_user_bank[bank_id]),
+						security_user_bank[user_principal_name] = USERPRINCIPALNAME()
+					)
+
+	tablePermission security_user_bank = security_user_bank[user_principal_name] = USERPRINCIPALNAME()
+
+	tablePermission fact_alert
+
+		columnPermission is_suspicious = none
+
+	tablePermission fact_transaction
+
+		columnPermission is_suspicious = none

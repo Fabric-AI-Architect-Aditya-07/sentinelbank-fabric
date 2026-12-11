@@ -34,9 +34,9 @@ Use **Option A**, stored as TMDL in [`powerbi/SentinelBank.SemanticModel`](../..
    | `Wallet Investigator` | PaySim parties | Hidden |
 
    The filter sits on `dim_party` and reaches the facts through relationships. A user with no row in `security_user_bank` sees nothing.
-4. **Payer is the active relationship** from `fact_transaction` to `dim_party`. Payee is inactive and used only through `USERELATIONSHIP`. So restricted roles see payments *sent by* their parties in `fact_transaction`.
+4. **`fact_transaction` relates to `dim_party` through the payer only.** An inactive payee relationship would need `USERELATIONSHIP`, which returns an error on tables constrained by row-level security. So restricted roles see payments *sent by* their parties in `fact_transaction`; payments received are available per party as `dim_party[txn_in_count]`.
 5. **Evaluation uses held-out days only.** The model trained on the earlier alerts, so `fact_alert` carries `is_holdout` and the evaluation measures filter on it.
-6. **Checked without Fabric.** A Python check compares the model with the Warehouse DDL: tables, columns, types, relationships and the columns used in DAX. It also confirms that no visible measure, outside the evaluation folder, depends on a hidden label.
+6. **Checked without Fabric.** A Python check compares the model with the Warehouse DDL: tables, columns, types, relationships and the columns used in DAX. It also confirms that no measure outside the evaluation folder depends on the hidden label. CI then loads the model with Microsoft's own TMDL parser.
 
 ## Consequences
 

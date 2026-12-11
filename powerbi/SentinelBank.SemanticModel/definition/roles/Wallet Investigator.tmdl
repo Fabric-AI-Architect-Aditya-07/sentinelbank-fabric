@@ -1,0 +1,15 @@
+/// Sees PaySim wallets and merchants only.
+role 'Wallet Investigator'
+	modelPermission: read
+
+	tablePermission dim_party = dim_party[source_system] = "PAYSIM"
+
+	tablePermission security_user_bank = FALSE()
+
+	tablePermission fact_alert
+
+		columnPermission is_suspicious = none
+
+	tablePermission fact_transaction
+
+		columnPermission is_suspicious = none

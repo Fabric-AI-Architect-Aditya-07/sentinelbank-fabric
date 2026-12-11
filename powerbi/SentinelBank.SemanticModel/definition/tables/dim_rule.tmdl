@@ -1,0 +1,24 @@
+/// Detection rules and their typology.
+table dim_rule
+
+	column rule_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rule_id
+
+	column rule_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: rule_name
+
+	column typology
+		dataType: string
+		summarizeBy: none
+		sourceColumn: typology
+
+	partition dim_rule = entity
+		mode: directLake
+		source
+			entityName: dim_rule
+			schemaName: gold
+			expressionSource: DatabaseQuery

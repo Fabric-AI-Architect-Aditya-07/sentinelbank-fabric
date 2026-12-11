@@ -1,0 +1,6 @@
+/// Direct Lake source. Replace both placeholders per environment; do not commit real values.
+expression DatabaseQuery =
+		let
+			database = Sql.Database("<warehouse-sql-endpoint>", "<warehouse-name>")
+		in
+			database

@@ -1,0 +1,22 @@
+/// Banks each user may see. Used only by row-level security.
+table security_user_bank
+	isHidden
+
+	column user_principal_name
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: user_principal_name
+
+	column bank_id
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: bank_id
+
+	partition security_user_bank = entity
+		mode: directLake
+		source
+			entityName: security_user_bank
+			schemaName: gold
+			expressionSource: DatabaseQuery

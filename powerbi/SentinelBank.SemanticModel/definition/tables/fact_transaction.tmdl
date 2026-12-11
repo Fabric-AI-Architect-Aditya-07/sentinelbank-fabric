@@ -1,0 +1,102 @@
+/// One row per transaction. Filtered by the payer, so restricted roles see payments sent by their parties.
+table fact_transaction
+
+	/// Number of transactions, by payer. Amounts are in mixed currencies, so they are not summed here.
+	measure Transactions = COUNTROWS(fact_transaction)
+		formatString: #,0
+
+	/// Share of transactions paid and received in different currencies.
+	measure 'Cross-currency Share' = DIVIDE(CALCULATE([Transactions], KEEPFILTERS(fact_transaction[is_cross_currency] = TRUE())), [Transactions])
+		formatString: 0.0%
+
+	/// Transactions labelled suspicious.
+	measure 'Suspicious Transactions' = CALCULATE([Transactions], KEEPFILTERS(fact_transaction[is_suspicious] = TRUE()))
+		formatString: #,0
+		displayFolder: Model evaluation
+
+	column transaction_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: transaction_id
+
+	column date_key
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column event_ts
+		dataType: dateTime
+		formatString: yyyy-mm-dd hh:nn
+		summarizeBy: none
+		sourceColumn: event_ts
+
+	column source_system
+		dataType: string
+		summarizeBy: none
+		sourceColumn: source_system
+
+	column channel
+		dataType: string
+		summarizeBy: none
+		sourceColumn: channel
+
+	column txn_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: txn_type
+
+	column payer_party_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: payer_party_key
+
+	column payee_party_key
+		dataType: string
+		summarizeBy: none
+		sourceColumn: payee_party_key
+
+	column amount_sent
+		dataType: double
+		summarizeBy: none
+		sourceColumn: amount_sent
+
+	column currency_sent
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: currency_sent
+
+	column amount_received
+		dataType: double
+		summarizeBy: none
+		sourceColumn: amount_received
+
+	column currency_received
+		dataType: string
+		summarizeBy: none
+		sourceColumn: currency_received
+
+	column is_cross_currency
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_cross_currency
+
+	column is_self_transfer
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_self_transfer
+
+	/// Ground-truth label, for evaluation only. Hidden from investigator roles.
+	column is_suspicious
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_suspicious
+
+	partition fact_transaction = entity
+		mode: directLake
+		source
+			entityName: fact_transaction
+			schemaName: gold
+			expressionSource: DatabaseQuery

@@ -1,0 +1,120 @@
+/// One row per alert: a rule, a party and a day.
+table fact_alert
+
+	/// Number of alerts.
+	measure Alerts = COUNTROWS(fact_alert)
+		formatString: #,0
+
+	/// Accounts and wallets with at least one alert.
+	measure 'Parties Alerted' = DISTINCTCOUNT(fact_alert[party_key])
+		formatString: #,0
+
+	/// Sum over alerts. A transaction in two alerts counts twice.
+	measure 'Alerted Amount USD' = SUM(fact_alert[total_amount_usd])
+		formatString: #,0
+
+	/// Alerts in the first 10 of their day's queue.
+	measure 'Top 10 Alerts' = CALCULATE([Alerts], KEEPFILTERS(fact_alert[ml_rank_in_day] <= 10))
+		formatString: #,0
+
+	/// Ranking score of the first alert to work. Not a probability.
+	measure 'Highest ML Score' = MAX(fact_alert[ml_score])
+		formatString: 0.000
+
+	/// Alerts raised after the model's training days.
+	measure 'Held-out Alerts' = CALCULATE([Alerts], KEEPFILTERS(fact_alert[is_holdout] = TRUE()))
+		formatString: #,0
+		displayFolder: Model evaluation
+
+	/// Held-out alerts with at least one suspicious transaction.
+	measure 'Held-out Suspicious Alerts' = CALCULATE([Held-out Alerts], KEEPFILTERS(fact_alert[is_suspicious] = TRUE()))
+		formatString: #,0
+		displayFolder: Model evaluation
+
+	/// Share of held-out alerts that are suspicious.
+	measure 'Held-out Alert Precision' = DIVIDE([Held-out Suspicious Alerts], [Held-out Alerts])
+		formatString: 0.0%
+		displayFolder: Model evaluation
+
+	/// Precision when only the first 10 alerts of each day are worked.
+	measure 'Held-out Top 10 Precision' = CALCULATE([Held-out Alert Precision], KEEPFILTERS(fact_alert[ml_rank_in_day] <= 10))
+		formatString: 0.0%
+		displayFolder: Model evaluation
+
+	/// Share of suspicious held-out alerts found by working the first 10 of each day.
+	measure 'Held-out Top 10 Recall' =
+			DIVIDE(
+				CALCULATE([Held-out Suspicious Alerts], KEEPFILTERS(fact_alert[ml_rank_in_day] <= 10)),
+				[Held-out Suspicious Alerts]
+			)
+		formatString: 0.0%
+		displayFolder: Model evaluation
+
+	column alert_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: alert_id
+
+	column date_key
+		dataType: int64
+		isHidden
+		summarizeBy: none
+		sourceColumn: date_key
+
+	column rule_id
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: rule_id
+
+	column party_key
+		dataType: string
+		isHidden
+		summarizeBy: none
+		sourceColumn: party_key
+
+	column txn_count
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: txn_count
+
+	column total_amount_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: total_amount_usd
+
+	/// Ranking score. Not a probability.
+	column ml_score
+		dataType: double
+		summarizeBy: none
+		sourceColumn: ml_score
+
+	/// Position in that day's queue. 1 = work first.
+	column ml_rank_in_day
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: ml_rank_in_day
+
+	column ml_top_transaction_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: ml_top_transaction_id
+
+	/// Raised after the model's training days.
+	column is_holdout
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_holdout
+
+	/// Ground-truth label, for evaluation only. Hidden from investigator roles.
+	column is_suspicious
+		dataType: boolean
+		summarizeBy: none
+		sourceColumn: is_suspicious
+
+	partition fact_alert = entity
+		mode: directLake
+		source
+			entityName: fact_alert
+			schemaName: gold
+			expressionSource: DatabaseQuery
