@@ -7,6 +7,11 @@ Tables (T-SQL definitions in sql/fabric-warehouse/01_gold_schema.sql):
     gold.dim_party        one row per account or wallet, from either side of a transaction
     gold.fact_transaction slim fact keyed to the dimensions
 
+Alert tables (ADR-006, sql/fabric-warehouse/02_alert_schema.sql):
+    gold.dim_rule               one row per detection rule
+    gold.fact_alert             one row per alert, with its ML score and rank
+    gold.fact_alert_transaction one row per alert and linked transaction
+
 This is the pandas reference implementation; the Warehouse loads the same
 shapes with T-SQL.
 """
@@ -16,6 +21,8 @@ from __future__ import annotations
 import pandas as pd
 
 from sentinelbank.canonical import CANONICAL_SCHEMA, IBM_CURRENCY_CODES
+from sentinelbank.fx import to_usd
+from sentinelbank.rules import RULE_IDS
 
 CURRENCY_NAMES = {code: name for name, code in IBM_CURRENCY_CODES.items()}
 CRYPTO_CODES = {"XBT"}
@@ -26,6 +33,21 @@ GOLD_FACT_COLUMNS = [
     "payer_party_key", "payee_party_key", "amount_sent", "currency_sent",
     "amount_received", "currency_received", "is_cross_currency", "is_self_transfer",
     "is_suspicious",
+]
+
+RULES = {   # rule_id -> (name, typology), as in docs/detection-rules.md
+    "STRUCTURING": ("Structuring", "Splitting cash to stay under a reporting threshold"),
+    "FAN_OUT": ("Fan-out", "Spreading funds across many accounts"),
+    "FAN_IN": ("Fan-in", "Collecting funds from many accounts"),
+    "PASS_THROUGH": ("Pass-through", "Money mule / rapid in-out"),
+}
+GOLD_ALERT_COLUMNS = [
+    "alert_id", "date_key", "rule_id", "party_key", "txn_count", "total_amount_usd",
+    "ml_score", "ml_rank_in_day", "ml_top_transaction_id", "is_holdout", "is_suspicious",
+]
+GOLD_ALERT_TXN_COLUMNS = [
+    "alert_id", "transaction_id", "event_ts", "txn_type", "direction",
+    "counterparty_key", "amount_usd", "is_top_transaction",
 ]
 
 
@@ -137,3 +159,35 @@ def _check_keys(t: dict[str, pd.DataFrame]) -> None:
     for name, key in (("dim_date", "date_key"), ("dim_currency", "currency_code"), ("dim_party", "party_key")):
         if not t[name][key].is_unique:
             raise ValueError(f"{name}.{key} is not unique")
+
+
+def build_gold_alerts(
+    fact: pd.DataFrame, ranked: pd.DataFrame, links: pd.DataFrame, rates: dict[str, float],
+) -> dict[str, pd.DataFrame]:
+    """
+    Alert tables from Silver, the ranked alerts (score_alerts plus is_suspicious,
+    is_holdout and ml_rank_in_day) and the links from run_rules().
+
+    direction is seen from the alerted party: OUT when it pays, IN when it is paid.
+    """
+    alerts = ranked.assign(date_key=date_key(pd.to_datetime(ranked["alert_date"])))[GOLD_ALERT_COLUMNS]
+
+    keys = ["rule_id", "party_key", "alert_date"]
+    tx = fact[["transaction_id", "event_ts", "txn_type", "payer_party_key", "payee_party_key"]].assign(amount_usd=to_usd(fact, rates))
+    linked = (
+        links.merge(ranked[keys + ["alert_id", "ml_top_transaction_id"]], on=keys, how="left", validate="many_to_one")
+        .merge(tx, on="transaction_id", how="left", validate="many_to_one")
+    )
+    if linked[["alert_id", "event_ts"]].isna().any().any():
+        raise ValueError("Some links have no matching alert or transaction")
+    pays = linked["party_key"] == linked["payer_party_key"]
+    linked["direction"] = pays.map({True: "OUT", False: "IN"})
+    linked["counterparty_key"] = linked["payee_party_key"].where(pays, linked["payer_party_key"])
+    linked["is_top_transaction"] = linked["transaction_id"] == linked["ml_top_transaction_id"]
+
+    return {
+        "dim_rule": pd.DataFrame([(r, *RULES[r]) for r in RULE_IDS], columns=["rule_id", "rule_name", "typology"]),
+        "fact_alert": alerts.reset_index(drop=True),
+        "fact_alert_transaction": linked[GOLD_ALERT_TXN_COLUMNS]
+        .sort_values(["alert_id", "event_ts", "transaction_id"], ignore_index=True),
+    }

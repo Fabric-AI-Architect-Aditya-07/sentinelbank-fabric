@@ -49,8 +49,8 @@ QUEUES = {   # name -> column the queue is sorted by, highest first
 }
 
 
-def rerank(fact: pd.DataFrame, train_until: str, l2: float = 1.0) -> tuple[pd.DataFrame, pd.DataFrame, LogisticModel]:
-    """Returns (ranked alerts, metrics per queue on held-out alerts, fitted model)."""
+def rank_alerts(fact: pd.DataFrame, train_until: str, l2: float = 1.0) -> tuple[pd.DataFrame, pd.DataFrame, LogisticModel]:
+    """Returns (ranked alerts, alert-transaction links, fitted model)."""
     rates = implied_usd_rates(fact)
     alerts, links = run_rules(fact, rates)
     X = transaction_features(fact, rates)
@@ -66,7 +66,12 @@ def rerank(fact: pd.DataFrame, train_until: str, l2: float = 1.0) -> tuple[pd.Da
     ranked["is_holdout"] = pd.to_datetime(ranked["alert_date"]) > cutoff
     ranked = ranked.sort_values(["alert_date", "ml_score", "alert_id"], ascending=[True, False, True], ignore_index=True)
     ranked["ml_rank_in_day"] = ranked.groupby("alert_date").cumcount() + 1
+    return ranked, links, model
 
+
+def rerank(fact: pd.DataFrame, train_until: str, l2: float = 1.0) -> tuple[pd.DataFrame, pd.DataFrame, LogisticModel]:
+    """Returns (ranked alerts, metrics per queue on held-out alerts, fitted model)."""
+    ranked, _, model = rank_alerts(fact, train_until, l2)
     holdout = ranked[ranked["is_holdout"]].sort_values("alert_id", ignore_index=True)   # fixed order for ties
     if not holdout["is_suspicious"].any():
         raise ValueError(f"No suspicious alerts after {train_until}; move --train-until earlier")
