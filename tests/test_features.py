@@ -17,7 +17,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from sentinelbank.features import FEATURES, transaction_features  # noqa: E402
+from sentinelbank.canonical import IBM_TXN_TYPES, PAYSIM_TXN_TYPES, combine, map_ibm_aml, map_paysim  # noqa: E402
+from sentinelbank.features import FEATURES, TXN_TYPES, transaction_features  # noqa: E402
+from test_canonical import IBM_CSV, PAYSIM_CSV, read  # noqa: E402
 from test_rules import RATES, ibm  # noqa: E402
 
 
@@ -77,6 +79,19 @@ class FeatureTest(unittest.TestCase):
         _, flagged = features(*[(d, p, q, a, c, 1) for d, p, q, a, c, _ in rows])
         # transaction_id hashes every source field, the label included, so compare values only.
         pd.testing.assert_frame_equal(clean.reset_index(drop=True), flagged.reset_index(drop=True))
+
+    def test_paysim_wallets_without_a_bank(self):
+        fact = combine(map_ibm_aml(read(IBM_CSV)), map_paysim(read(PAYSIM_CSV)))
+        X = transaction_features(fact, {**RATES, "XBT": 20_000.0})
+        wallet = (fact["source_system"] == "PAYSIM").to_numpy()
+        self.assertTrue(wallet.any())
+        self.assertFalse(X.isna().any().any())
+        self.assertEqual(X.loc[wallet, "cross_bank"].sum(), 0.0)
+        # Every row has exactly one known type.
+        self.assertTrue((X[[f"type_{t.lower()}" for t in TXN_TYPES]].sum(axis=1) == 1).all())
+
+    def test_every_canonical_type_is_a_feature(self):
+        self.assertEqual(set(TXN_TYPES), set(IBM_TXN_TYPES.values()) | set(PAYSIM_TXN_TYPES.values()))
 
 
 if __name__ == "__main__":

@@ -17,7 +17,10 @@ import pandas as pd
 
 from sentinelbank.fx import implied_usd_rates, to_usd
 
-TXN_TYPES = ["ACH", "WIRE", "CASH", "CHEQUE", "CARD", "CRYPTO", "REINVESTMENT"]
+TXN_TYPES = [
+    "ACH", "WIRE", "CASH", "CHEQUE", "CARD", "CRYPTO", "REINVESTMENT",   # IBM AML
+    "CASH_IN", "CASH_OUT", "DEBIT", "PAYMENT", "TRANSFER",               # PaySim
+]
 
 FEATURES = [
     "log_amount_usd",
@@ -50,7 +53,8 @@ def transaction_features(fact: pd.DataFrame, rates: dict[str, float] | None = No
     out["log_amount_usd"] = np.log1p(tx["amount_usd"].clip(lower=0)).to_numpy()
     for t in TXN_TYPES:
         out[f"type_{t.lower()}"] = (tx["txn_type"] == t).to_numpy()
-    out["cross_bank"] = (tx["payer_bank_id"] != tx["payee_bank_id"]).to_numpy()
+    # PaySim wallets have no bank, so a missing bank on either side is not cross-bank.
+    out["cross_bank"] = (tx["payer_bank_id"] != tx["payee_bank_id"]).fillna(False).to_numpy(dtype=bool)
     out["cross_currency"] = (tx["currency_sent"] != tx["currency_received"]).to_numpy()
     out["round_amount"] = ((tx["amount_sent"] % 100 == 0) & (tx["amount_sent"] > 0)).to_numpy()
 

@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 
 import rerank_alerts  # noqa: E402
 
+from sentinelbank.features import FEATURES  # noqa: E402
 from sentinelbank.rerank import LogisticModel, label_alerts, ranking_metrics, score_alerts  # noqa: E402
 from sentinelbank.rules import run_rules  # noqa: E402
 from test_rules import RATES, ibm  # noqa: E402
@@ -138,7 +139,7 @@ class SampleRerankTest(unittest.TestCase):
         for name in ("ranked_alerts.csv.gz", "rerank_metrics.csv", "model.json", "coefficients.csv"):
             self.assertTrue(Path(self.tmp.name, name).exists(), name)
         model = LogisticModel.from_json(Path(self.tmp.name, "model.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(model.features), 19)
+        self.assertEqual(model.features, FEATURES)
 
     def test_every_alert_is_scored_and_ranked_within_its_day(self):
         self.assertEqual(len(self.ranked), 1_440)
