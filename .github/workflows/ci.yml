@@ -51,6 +51,9 @@ jobs:
       - name: Stream alerts must equal batch alerts
         run: python scripts/detect_stream.py --check-against data/alerts/alerts.csv.gz
 
+      - name: Copilot MCP server works over stdio
+        run: python scripts/copilot_smoke_test.py
+
       - name: Semantic model must match the Warehouse DDL
         run: python scripts/check_semantic_model.py
 
