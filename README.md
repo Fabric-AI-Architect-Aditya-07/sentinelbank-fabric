@@ -84,7 +84,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
-├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking, model checks
+├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking, model checks, copilot MCP server
 ├─ tests/           data, mapping and model tests (no database needed)
 ├─ tools/validate-tmdl/ loads the Power BI model with Microsoft's TMDL parser (.NET)
 └─ powerbi/         semantic model and reports (PBIP)
@@ -106,9 +106,10 @@ python scripts/replay_transactions.py            # sample → real-time event st
 python scripts/detect_stream.py --check-against data/alerts/alerts.csv.gz   # streaming rules = batch rules
 python scripts/rerank_alerts.py --check          # ML-ranked alert queue vs rules-only queues
 python scripts/check_semantic_model.py           # Power BI model = Warehouse DDL, security roles hold
+python scripts/copilot_smoke_test.py             # copilot MCP server over stdio: open the top case
 ```
 
-To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md).
+To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md). To connect the copilot to Claude Desktop, see [`docs/copilot.md`](docs/copilot.md).
 
 ## 7. Roadmap
 
@@ -124,7 +125,7 @@ To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-
 - [ ] Real-time ingestion and KQL detection rules *(in progress: [rule functions](fabric/kql/), baseline and [replay script](scripts/replay_transactions.py) ready and checked locally; next: connect Eventstream → Eventhouse in Fabric)*
 - [x] ML alert re-ranking ([ADR-005](docs/adr/ADR-005-ml-alert-reranking.md)): explainable model that re-orders rule alerts; on held-out days it doubles average precision over the amount-sorted queue ([results](docs/detection-rules.md#ml-re-ranking)), checked in CI
 - [ ] Direct Lake semantic model with RLS + triage report *(in progress: [model](powerbi/SentinelBank.SemanticModel) with measures and 3 security roles ([ADR-006](docs/adr/ADR-006-semantic-model.md)), checked in CI; next: triage report, then test in Fabric)*
-- [ ] MCP server + Claude investigator copilot
+- [x] MCP server + Claude investigator copilot ([ADR-007](docs/adr/ADR-007-investigator-copilot.md), [guide](docs/copilot.md)): four read-only case tools with the model's own score reasons, scoped like the security roles, tested over stdio in CI *(next: read Gold from the Warehouse)*
 - [ ] Dev → Prod deployment pipeline with Git integration
 
 **Phase 2**
