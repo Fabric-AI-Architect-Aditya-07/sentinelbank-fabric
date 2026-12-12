@@ -72,6 +72,12 @@ class ModelTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "signal"):
             model.predict_proba(X.drop(columns="signal"))
 
+    def test_contributions_add_up_to_the_score(self):
+        X, y = toy()
+        model = LogisticModel().fit(X, y)
+        log_odds = model.contributions(X).sum(axis=1) + model.coef[0]
+        np.testing.assert_allclose(1 / (1 + np.exp(-log_odds)), model.predict_proba(X).to_numpy())
+
     def test_unfitted_model_is_an_error(self):
         with self.assertRaisesRegex(ValueError, "not fitted"):
             LogisticModel().coefficients()

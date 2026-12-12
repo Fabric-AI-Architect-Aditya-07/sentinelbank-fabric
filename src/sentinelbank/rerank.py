@@ -79,6 +79,16 @@ class LogisticModel:
         values = X[self.features].to_numpy(dtype=float)
         return pd.Series(_sigmoid(self._design(values) @ self.coef), index=X.index, name="score")
 
+    def contributions(self, X: pd.DataFrame) -> pd.DataFrame:
+        """
+        Each feature's share of the score's log-odds per row: standardised value
+        times coefficient. Row sums plus the intercept give the log-odds, so
+        these are the model's own reasons for a score.
+        """
+        self._check_fitted()
+        values = X[self.features].to_numpy(dtype=float)
+        return pd.DataFrame((values - self.mean) / self.scale * self.coef[1:], index=X.index, columns=self.features)
+
     def coefficients(self) -> pd.Series:
         """Coefficient per standardised feature, largest pull first."""
         self._check_fitted()
