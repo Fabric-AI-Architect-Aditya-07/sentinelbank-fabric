@@ -73,7 +73,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ## 5. Repository structure
 
 ```
-├─ .github/workflows/ CI: pipeline + tests on pandas 2.2 and latest, semantic model validation
+├─ .github/workflows/ CI: pipeline + tests on pandas 2.2 and latest, semantic model validation; manual Fabric deploy
 ├─ data/            sample data + data source documentation
 ├─ docs/adr/        Architecture Decision Records
 ├─ docs/data-dictionary/ column-level table definitions
@@ -84,7 +84,7 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
-├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking, model checks, copilot MCP server
+├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking, model checks, copilot MCP server, deployment
 ├─ tests/           data, mapping and model tests (no database needed)
 ├─ tools/validate-tmdl/ loads the Power BI model with Microsoft's TMDL parser (.NET)
 └─ powerbi/         semantic model and reports (PBIP)
@@ -109,6 +109,12 @@ python scripts/check_semantic_model.py           # Power BI model = Warehouse DD
 python scripts/copilot_smoke_test.py             # copilot MCP server over stdio: open the top case
 ```
 
+Deploying to Fabric (Dev → Prod) is described in [`docs/deployment.md`](docs/deployment.md):
+
+```powershell
+python scripts/deploy_fabric.py --environment DEV --dry-run   # needs SENTINELBANK_DEV_* settings
+```
+
 To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md). To connect the copilot to Claude Desktop, see [`docs/copilot.md`](docs/copilot.md).
 
 ## 7. Roadmap
@@ -126,7 +132,7 @@ To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-
 - [x] ML alert re-ranking ([ADR-005](docs/adr/ADR-005-ml-alert-reranking.md)): explainable model that re-orders rule alerts; on held-out days it doubles average precision over the amount-sorted queue ([results](docs/detection-rules.md#ml-re-ranking)), checked in CI
 - [ ] Direct Lake semantic model with RLS + triage report *(in progress: [model](powerbi/SentinelBank.SemanticModel) with measures and 3 security roles ([ADR-006](docs/adr/ADR-006-semantic-model.md)), checked in CI; next: triage report, then test in Fabric)*
 - [x] MCP server + Claude investigator copilot ([ADR-007](docs/adr/ADR-007-investigator-copilot.md), [guide](docs/copilot.md)): four read-only case tools with the model's own score reasons, scoped like the security roles, tested over stdio in CI *(next: read Gold from the Warehouse)*
-- [ ] Dev → Prod deployment pipeline with Git integration
+- [ ] Dev → Prod deployment pipeline with Git integration *(in progress: [ADR-008](docs/adr/ADR-008-deployment.md), [deploy script](scripts/deploy_fabric.py) and manual [workflow](.github/workflows/deploy.yml), dry run for both environments in CI; next: set up the workspaces and run it — see [the guide](docs/deployment.md))*
 
 **Phase 2**
 - [ ] CFPB complaints intelligence (NLP)
