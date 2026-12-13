@@ -209,5 +209,38 @@ class DeployScriptTest(unittest.TestCase):
         self.assertEqual(fake.calls[1][0], "publish")
 
 
+class DeployWorkflowTest(unittest.TestCase):
+    """The deploy workflow's safety properties (ADR-008)."""
+
+    @classmethod
+    def setUpClass(cls):
+        import yaml
+
+        cls.text = (ROOT / ".github" / "workflows" / "deploy.yml").read_text(encoding="utf-8")
+        cls.flow = yaml.safe_load(cls.text)
+
+    def test_started_by_hand_only(self):
+        triggers = self.flow[True]   # YAML reads the key `on` as True
+        self.assertEqual(list(triggers), ["workflow_dispatch"])
+        self.assertEqual(triggers["workflow_dispatch"]["inputs"]["environment"]["options"], ["DEV", "PROD"])
+
+    def test_runs_in_the_chosen_github_environment(self):
+        job = self.flow["jobs"]["deploy"]
+        self.assertEqual(job["environment"], "${{ inputs.environment }}")
+        self.assertEqual(self.flow["permissions"], {"contents": "read", "id-token": "write"})
+
+    def test_no_stored_secrets_and_dry_run_first(self):
+        self.assertNotIn("secrets.", self.text)
+        names = [step.get("name", "") for step in self.flow["jobs"]["deploy"]["steps"]]
+        self.assertLess(names.index("Dry run"), names.index("Sign in to Azure"))
+        self.assertLess(names.index("Sign in to Azure"), names.index("Deploy"))
+
+    def test_every_setting_is_passed(self):
+        env = self.flow["jobs"]["deploy"]["env"]
+        for e in ("DEV", "PROD"):
+            for key in fake_environ(e):
+                self.assertEqual(env[key], f"${{{{ vars.{key} }}}}")
+
+
 if __name__ == "__main__":
     unittest.main()

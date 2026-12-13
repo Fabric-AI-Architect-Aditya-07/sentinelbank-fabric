@@ -57,6 +57,18 @@ jobs:
       - name: Semantic model must match the Warehouse DDL
         run: python scripts/check_semantic_model.py
 
+      - name: Deployment dry run for DEV and PROD (made-up values)
+        env:
+          SENTINELBANK_DEV_WORKSPACE_ID: 00000000-0000-0000-0000-000000000001
+          SENTINELBANK_DEV_SQL_ENDPOINT: example-dev.datawarehouse.fabric.microsoft.com
+          SENTINELBANK_DEV_WAREHOUSE: SentinelBank_DEV
+          SENTINELBANK_PROD_WORKSPACE_ID: 00000000-0000-0000-0000-000000000002
+          SENTINELBANK_PROD_SQL_ENDPOINT: example-prod.datawarehouse.fabric.microsoft.com
+          SENTINELBANK_PROD_WAREHOUSE: SentinelBank
+        run: |
+          python scripts/deploy_fabric.py --environment DEV --dry-run
+          python scripts/deploy_fabric.py --environment PROD --dry-run
+
       - name: Data and mapping tests
         run: python -m unittest discover -s tests -v
 
