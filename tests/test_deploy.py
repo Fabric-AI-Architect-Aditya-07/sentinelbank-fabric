@@ -10,10 +10,15 @@ import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import deploy_fabric  # noqa: E402
 
 from sentinelbank.deploy import DeployError, read_settings, render_items, sql_batches  # noqa: E402
 from sentinelbank.semantic_model import check_model  # noqa: E402
@@ -123,6 +128,85 @@ class SqlBatchTest(unittest.TestCase):
         self.assertEqual(len(batches), 9)   # schema + 4 Gold tables, then 3 alert tables + security
         self.assertTrue(all("GO" not in b.splitlines() for b in batches))
         self.assertTrue(all(b.startswith(("IF ", "/*")) for b in batches))
+
+
+class FakeCursor:
+    def __init__(self, log):
+        self.log = log
+
+    def execute(self, sql):
+        self.log.append(sql)
+
+
+class FakeConnection:
+    def __init__(self):
+        self.log, self.closed = [], False
+
+    def cursor(self):
+        return FakeCursor(self.log)
+
+    def close(self):
+        self.closed = True
+
+
+class FakeFabricCicd:
+    def __init__(self):
+        self.flags, self.calls = [], []
+
+    def append_feature_flag(self, flag):
+        self.flags.append(flag)
+
+    def FabricWorkspace(self, **kwargs):  # noqa: N802 - mirrors the library
+        self.calls.append(("workspace", kwargs))
+        return kwargs
+
+    def publish_all_items(self, workspace):
+        self.calls.append(("publish", workspace))
+
+
+class DeployScriptTest(unittest.TestCase):
+    def run_main(self, argv, environ):
+        out, err = StringIO(), StringIO()
+        with redirect_stdout(out), redirect_stderr(err):
+            code = deploy_fabric.main(argv, environ)
+        return code, out.getvalue(), err.getvalue()
+
+    def test_dry_run_for_both_environments(self):
+        for env in ("DEV", "PROD"):
+            code, out, _ = self.run_main(["--environment", env.lower(), "--dry-run"], fake_environ(env))
+            self.assertEqual(code, 0)
+            self.assertIn(f"Dry run {env}: 1 file(s) parameterised", out)
+            self.assertIn("9 DDL batches in 2 scripts", out)
+
+    def test_dry_run_fails_without_settings(self):
+        code, _, err = self.run_main(["--environment", "PROD", "--dry-run"], fake_environ("DEV"))
+        self.assertEqual(code, 1)
+        self.assertIn("SENTINELBANK_PROD_WORKSPACE_ID", err)
+
+    def test_prod_needs_confirmation(self):
+        code, _, err = self.run_main(["--environment", "PROD"], fake_environ("PROD"))
+        self.assertEqual(code, 2)
+        self.assertIn("--confirm-prod", err)
+
+    def test_ddl_runs_every_batch_in_order_and_closes(self):
+        conn = FakeConnection()
+        with redirect_stdout(StringIO()):
+            count = deploy_fabric.apply_ddl(read_settings("DEV", fake_environ()), lambda: conn)
+        self.assertEqual(count, 9)
+        self.assertTrue(conn.closed)
+        self.assertIn("CREATE SCHEMA gold", conn.log[0])
+        self.assertIn("gold.security_user_bank", conn.log[-1])
+
+    def test_publish_uses_parameters_and_scope(self):
+        fake = FakeFabricCicd()
+        with redirect_stdout(StringIO()):
+            deploy_fabric.publish_items(read_settings("DEV", fake_environ()), credential="cred", fabric_cicd=fake)
+        self.assertEqual(fake.flags, ["enable_environment_variable_replacement"])
+        kwargs = fake.calls[0][1]
+        self.assertEqual(kwargs["environment"], "DEV")
+        self.assertEqual(kwargs["item_type_in_scope"], ["SemanticModel"])
+        self.assertEqual(Path(kwargs["repository_directory"]), ITEMS)
+        self.assertEqual(fake.calls[1][0], "publish")
 
 
 if __name__ == "__main__":

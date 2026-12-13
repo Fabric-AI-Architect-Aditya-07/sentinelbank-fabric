@@ -1,0 +1,4 @@
+# Only for scripts/deploy_fabric.py without --dry-run (ADR-008). Python 3.9–3.14.
+-r requirements.txt
+fabric-cicd>=1.5,<2
+azure-identity>=1.25
