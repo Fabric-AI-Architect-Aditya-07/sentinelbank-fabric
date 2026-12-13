@@ -1,0 +1,129 @@
+"""
+Unit tests for the deployment helpers (ADR-008). No Fabric needed.
+
+    python -m unittest discover -s tests -v
+"""
+
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from sentinelbank.deploy import DeployError, read_settings, render_items, sql_batches  # noqa: E402
+from sentinelbank.semantic_model import check_model  # noqa: E402
+
+ITEMS = ROOT / "powerbi"
+DDL = sorted((ROOT / "sql" / "fabric-warehouse").glob("*.sql"))
+
+
+def fake_environ(env: str = "DEV") -> dict[str, str]:
+    """Made-up values in the right shape, for tests and the CI dry run."""
+    return {
+        f"SENTINELBANK_{env}_WORKSPACE_ID": "00000000-0000-0000-0000-000000000001",
+        f"SENTINELBANK_{env}_SQL_ENDPOINT": f"example-{env.lower()}.datawarehouse.fabric.microsoft.com",
+        f"SENTINELBANK_{env}_WAREHOUSE": f"SentinelBank_{env}",
+    }
+
+
+class SettingsTest(unittest.TestCase):
+    def test_reads_and_checks_values(self):
+        s = read_settings("prod", fake_environ("PROD"))
+        self.assertEqual((s.environment, s.warehouse), ("PROD", "SentinelBank_PROD"))
+
+    def test_missing_variables_are_named_without_values(self):
+        with self.assertRaisesRegex(DeployError, "SENTINELBANK_PROD_WORKSPACE_ID, SENTINELBANK_PROD_SQL_ENDPOINT"):
+            read_settings("PROD", fake_environ("DEV"))
+
+    def test_bad_shapes(self):
+        for name, value, message in (
+            ("WORKSPACE_ID", "my-workspace", "GUID"),
+            ("SQL_ENDPOINT", "evil.example.com", "Fabric SQL endpoint"),
+            ("WAREHOUSE", "x; DROP TABLE y", "Warehouse name"),
+        ):
+            env = {**fake_environ(), f"SENTINELBANK_DEV_{name}": value}
+            with self.assertRaisesRegex(DeployError, message) as caught:
+                read_settings("DEV", env)
+            self.assertNotIn(value, str(caught.exception))
+
+    def test_unknown_environment(self):
+        with self.assertRaisesRegex(DeployError, "Unknown environment"):
+            read_settings("TEST", fake_environ())
+
+
+class RenderTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = Path(tmp.name)
+
+    def test_each_environment_renders_and_the_model_still_checks(self):
+        for env in ("DEV", "PROD"):
+            out = self.tmp / env
+            changed = render_items(ITEMS, out, env, fake_environ(env))
+            self.assertEqual([p.name for p in changed], ["expressions.tmdl"])
+            text = (out / "SentinelBank.SemanticModel/definition/expressions.tmdl").read_text(encoding="utf-8")
+            self.assertIn(f'Sql.Database("example-{env.lower()}.datawarehouse.fabric.microsoft.com", "SentinelBank_{env}")', text)
+            self.assertEqual(check_model(out / "SentinelBank.SemanticModel", DDL), [])
+
+    def test_repository_copy_is_untouched(self):
+        render_items(ITEMS, self.tmp / "out", "DEV", fake_environ())
+        self.assertIn("<warehouse-sql-endpoint>", (ITEMS / "SentinelBank.SemanticModel/definition/expressions.tmdl").read_text(encoding="utf-8"))
+
+    def test_missing_environment_variable(self):
+        env = fake_environ()
+        del env["SENTINELBANK_DEV_WAREHOUSE"]
+        with self.assertRaisesRegex(DeployError, "SENTINELBANK_DEV_WAREHOUSE is not set"):
+            render_items(ITEMS, self.tmp / "out", "DEV", env)
+
+    def copy(self) -> Path:
+        items = self.tmp / "items"
+        shutil.copytree(ITEMS, items)
+        return items
+
+    def test_new_placeholder_without_a_parameter_fails(self):
+        items = self.copy()
+        model = items / "SentinelBank.SemanticModel/definition/model.tmdl"
+        model.write_text(model.read_text(encoding="utf-8") + "\n\tannotation Owner = <owner-email>\n", encoding="utf-8")
+        with self.assertRaisesRegex(DeployError, "model.tmdl: <owner-email>"):
+            render_items(items, self.tmp / "out", "DEV", fake_environ())
+
+    def test_environment_without_a_value_fails(self):
+        items = self.copy()
+        params = items / "parameter.yml"
+        params.write_text(params.read_text(encoding="utf-8").replace('      PROD: "$ENV:SENTINELBANK_PROD_WAREHOUSE"\n', ""), encoding="utf-8")
+        with self.assertRaisesRegex(DeployError, "no value for PROD"):
+            render_items(items, self.tmp / "out", "DEV", fake_environ())
+
+    def test_stale_find_value_fails(self):
+        items = self.copy()
+        params = items / "parameter.yml"
+        params.write_text(params.read_text(encoding="utf-8").replace('"<warehouse-name>"', '"<old-name>"'), encoding="utf-8")
+        with self.assertRaisesRegex(DeployError, "matches no file"):
+            render_items(items, self.tmp / "out", "DEV", fake_environ())
+
+    def test_parameter_file_holds_no_real_values(self):
+        text = (ITEMS / "parameter.yml").read_text(encoding="utf-8")
+        self.assertNotIn("fabric.microsoft.com", text)
+        self.assertNotRegex(text, r"[0-9a-f]{8}-[0-9a-f]{4}-")
+
+
+class SqlBatchTest(unittest.TestCase):
+    def test_split_on_go(self):
+        sql = "SELECT 1;\nGO\n  go  \n/* only a comment */\nGO\nSELECT 2; -- GO inside a line stays\nGO -- trailing\n"
+        self.assertEqual(sql_batches(sql), ["SELECT 1;", "SELECT 2; -- GO inside a line stays"])
+
+    def test_warehouse_scripts(self):
+        batches = [b for path in DDL for b in sql_batches(path.read_text(encoding="utf-8"))]
+        self.assertEqual(len(batches), 9)   # schema + 4 Gold tables, then 3 alert tables + security
+        self.assertTrue(all("GO" not in b.splitlines() for b in batches))
+        self.assertTrue(all(b.startswith(("IF ", "/*")) for b in batches))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,21 @@
+# Values per environment for fabric-cicd (ADR-008). Applied when items are
+# published from this folder; Fabric Git integration (Dev) does not use it.
+#
+# Values are $ENV: references, filled from GitHub environment variables at
+# deploy time. Never put real endpoints, IDs or secrets in this file.
+
+find_replace:
+  # Direct Lake source of the semantic model.
+  - find_value: "<warehouse-sql-endpoint>"
+    replace_value:
+      DEV: "$ENV:SENTINELBANK_DEV_SQL_ENDPOINT"
+      PROD: "$ENV:SENTINELBANK_PROD_SQL_ENDPOINT"
+    item_type: "SemanticModel"
+    file_path: "SentinelBank.SemanticModel/definition/expressions.tmdl"
+
+  - find_value: "<warehouse-name>"
+    replace_value:
+      DEV: "$ENV:SENTINELBANK_DEV_WAREHOUSE"
+      PROD: "$ENV:SENTINELBANK_PROD_WAREHOUSE"
+    item_type: "SemanticModel"
+    file_path: "SentinelBank.SemanticModel/definition/expressions.tmdl"
