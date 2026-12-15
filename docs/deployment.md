@@ -54,6 +54,6 @@ python scripts/deploy_fabric.py --environment DEV
 
 ## After the first deploy
 
-- Load Gold data into the Warehouse (Fabric notebooks, still to come).
+- Load Gold data into the Warehouse: run the notebooks and `load_gold.sql` ([guide](fabric-pipeline.md)).
 - Add investigators to `gold.security_user_bank` and to the semantic model roles (ADR-006), and give them Viewer access or the app only.
 - Set the semantic model to use a fixed identity for its Warehouse connection.

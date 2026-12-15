@@ -80,11 +80,11 @@ All data is public or synthetic. Raw files are **not** stored in this repo — s
 ├─ docs/architecture/ diagrams
 ├─ docs/setup-*.md  step-by-step environment setup guides
 ├─ sql/azure-sql/   core-banking source schema
-├─ sql/fabric-warehouse/ Gold star schema (T-SQL)
-├─ fabric/notebooks/ PySpark Bronze/Silver/Gold notebooks
+├─ sql/fabric-warehouse/ Gold star schema and alert tables (T-SQL); load/ copies Gold from the Lakehouse
+├─ fabric/notebooks/ Bronze/Silver/Gold notebooks (Fabric Python, Delta)
 ├─ fabric/kql/      real-time detection rules
 ├─ scripts/         data sampling, seeding and replay scripts
-├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking, model checks, copilot MCP server, deployment
+├─ src/sentinelbank/ shared Python: canonical mappings, data quality, Gold, FX, rules, streaming, ML re-ranking, model checks, copilot MCP server, deployment, Lakehouse (installable wheel)
 ├─ tests/           data, mapping and model tests (no database needed)
 ├─ tools/validate-tmdl/ loads the Power BI model with Microsoft's TMDL parser (.NET)
 └─ powerbi/         semantic model and reports (PBIP)
@@ -107,6 +107,7 @@ python scripts/detect_stream.py --check-against data/alerts/alerts.csv.gz   # st
 python scripts/rerank_alerts.py --check          # ML-ranked alert queue vs rules-only queues
 python scripts/check_semantic_model.py           # Power BI model = Warehouse DDL, security roles hold
 python scripts/copilot_smoke_test.py             # copilot MCP server over stdio: open the top case
+python scripts/run_notebooks.py                  # Fabric notebooks locally: Bronze → Silver → Gold as Delta tables
 ```
 
 Deploying to Fabric (Dev → Prod) is described in [`docs/deployment.md`](docs/deployment.md):
@@ -115,7 +116,7 @@ Deploying to Fabric (Dev → Prod) is described in [`docs/deployment.md`](docs/d
 python scripts/deploy_fabric.py --environment DEV --dry-run   # needs SENTINELBANK_DEV_* settings
 ```
 
-To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md). To connect the copilot to Claude Desktop, see [`docs/copilot.md`](docs/copilot.md).
+To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-azure-sql.md). To connect the copilot to Claude Desktop, see [`docs/copilot.md`](docs/copilot.md). To run the pipeline in Fabric, see [`docs/fabric-pipeline.md`](docs/fabric-pipeline.md).
 
 ## 7. Roadmap
 
@@ -127,7 +128,7 @@ To stand up the Azure SQL source, follow [`docs/setup-azure-sql.md`](docs/setup-
 - [x] Rules-only detection baseline: 4 typology rules ([catalogue](docs/detection-rules.md)), KQL functions, scored in CI
 - [x] Real-time replay ([ADR-004](docs/adr/ADR-004-real-time-replay.md)): JSON events, paced replay to file or Eventstream, streaming detection that matches batch alerts in CI
 - [ ] Azure SQL core-banking source + Fabric Mirroring *(in progress: schema, seed script and [setup guide](docs/setup-azure-sql.md) ready)*
-- [ ] Bronze → Silver → Gold medallion, canonical transaction model *(in progress: Silver mappings + [data quality checks](src/sentinelbank/quality.py) and the Gold [star schema](sql/fabric-warehouse/01_gold_schema.sql) run locally; next: Fabric notebooks and Warehouse load)*
+- [ ] Bronze → Silver → Gold medallion, canonical transaction model *(in progress: [Fabric notebooks](fabric/notebooks/) write Bronze, Silver and Gold as Delta and [load the Warehouse](sql/fabric-warehouse/load/load_gold.sql) ([ADR-009](docs/adr/ADR-009-lakehouse-notebooks.md)); they run in CI against local Delta tables; next: run them in Fabric — see [the guide](docs/fabric-pipeline.md))*
 - [ ] Real-time ingestion and KQL detection rules *(in progress: [rule functions](fabric/kql/), baseline and [replay script](scripts/replay_transactions.py) ready and checked locally; next: connect Eventstream → Eventhouse in Fabric)*
 - [x] ML alert re-ranking ([ADR-005](docs/adr/ADR-005-ml-alert-reranking.md)): explainable model that re-orders rule alerts; on held-out days it doubles average precision over the amount-sorted queue ([results](docs/detection-rules.md#ml-re-ranking)), checked in CI
 - [ ] Direct Lake semantic model with RLS + triage report *(in progress: [model](powerbi/SentinelBank.SemanticModel) with measures and 3 security roles ([ADR-006](docs/adr/ADR-006-semantic-model.md)), checked in CI; next: triage report, then test in Fabric)*
