@@ -12,6 +12,7 @@ locally any folder works the same way.
 from __future__ import annotations
 
 import re
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -66,7 +67,11 @@ class Lakehouse:
 
         if not self.exists(table):
             raise FileNotFoundError(f"No Delta table {table} under {self.root}")
-        return _from_delta(DeltaTable(str(self.path(table))).to_pyarrow_table().to_pandas())
+        with warnings.catch_warnings():
+            # deltalake 1.7+ prefers engine="datafusion"; the pyarrow read works on every 1.x.
+            warnings.filterwarnings("ignore", "The pyarrow engine", DeprecationWarning)
+            arrow = DeltaTable(str(self.path(table))).to_pyarrow_table()
+        return _from_delta(arrow.to_pandas())
 
     def history(self, table: str) -> list[dict]:
         from deltalake import DeltaTable

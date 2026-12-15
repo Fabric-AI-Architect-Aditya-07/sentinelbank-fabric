@@ -4,6 +4,7 @@ data/silver*/
 data/gold*/
 data/alerts*/
 data/stream*/
+data/lakehouse*/
 *.parquet
 
 # --- Secrets ---
