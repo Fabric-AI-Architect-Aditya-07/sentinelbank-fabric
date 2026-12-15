@@ -20,6 +20,7 @@ import pandas as pd
 from sentinelbank.features import transaction_features
 from sentinelbank.fx import implied_usd_rates
 from sentinelbank.gold import build_gold, build_gold_alerts
+from sentinelbank.pipeline import DEFAULT_TRAIN_UNTIL, rank_alerts
 
 MAX_ALERTS = 50
 MAX_TRANSACTIONS = 25
@@ -110,12 +111,6 @@ class CaseStore:
     @classmethod
     def build(cls, fact: pd.DataFrame, scope: Scope, train_until: str | None = None) -> "CaseStore":
         """Case data from Silver, with the same steps as build_gold.py."""
-        import sys
-        from pathlib import Path
-
-        sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
-        from rerank_alerts import DEFAULT_TRAIN_UNTIL, rank_alerts
-
         rates = implied_usd_rates(fact)
         ranked, links, model = rank_alerts(fact, train_until or DEFAULT_TRAIN_UNTIL)
         gold = build_gold(fact)

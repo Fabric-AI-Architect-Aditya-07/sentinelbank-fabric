@@ -24,8 +24,8 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from sentinelbank.canonical import combine, map_ibm_aml, map_paysim  # noqa: E402
-from sentinelbank.quality import assert_quality  # noqa: E402
+from sentinelbank.canonical import map_ibm_aml, map_paysim  # noqa: E402
+from sentinelbank.pipeline import build_silver_from_frames  # noqa: E402
 
 DEFAULT_IBM = "data/sample/aml_trans_sample.csv"
 DEFAULT_OUT = "data/silver"
@@ -42,9 +42,7 @@ def build_silver(ibm: str | Path | None, paysim: str | Path | None = None) -> tu
         facts.append(map_paysim(pd.read_csv(paysim, dtype=str)))
     if not facts:
         raise ValueError("Give at least one source file")
-    fact = combine(*facts)
-    report = assert_quality(fact, print)
-    return fact, report
+    return build_silver_from_frames(facts)
 
 
 def write_outputs(fact: pd.DataFrame, report: pd.DataFrame, out_dir: str | Path) -> Path:

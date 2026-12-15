@@ -30,9 +30,7 @@ sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from build_silver import DEFAULT_IBM, build_silver  # noqa: E402
-from rerank_alerts import DEFAULT_TRAIN_UNTIL, rank_alerts  # noqa: E402
-from sentinelbank.fx import implied_usd_rates  # noqa: E402
-from sentinelbank.gold import build_gold, build_gold_alerts  # noqa: E402
+from sentinelbank.pipeline import DEFAULT_TRAIN_UNTIL, build_gold_tables  # noqa: E402
 
 DEFAULT_OUT = "data/gold"
 SMALL_TABLES = {"dim_date", "dim_currency", "dim_rule"}  # written uncompressed
@@ -47,9 +45,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     silver, _ = build_silver(args.ibm or None, args.paysim)
-    tables = build_gold(silver)
-    ranked, links, _ = rank_alerts(silver, args.train_until)
-    tables.update(build_gold_alerts(silver, ranked, links, implied_usd_rates(silver)))
+    tables = build_gold_tables(silver, args.train_until)
 
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

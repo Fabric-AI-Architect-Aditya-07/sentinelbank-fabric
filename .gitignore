@@ -31,3 +31,8 @@ Thumbs.db
 # --- .NET build output ---
 **/bin/
 **/obj/
+
+# --- Python build output ---
+build/
+dist/
+*.egg-info/

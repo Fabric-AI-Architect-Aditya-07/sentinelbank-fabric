@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinelbank"
+version = "0.1.0"
+description = "SentinelBank AML & fraud triage: canonical model, quality checks, rules, ML re-ranking and Lakehouse helpers"
+requires-python = ">=3.10"
+# Fabric notebooks already have these; the wheel is installed with --no-deps there (ADR-009).
+dependencies = ["pandas>=2.2", "numpy", "pyyaml>=6.0"]
+
+[project.optional-dependencies]
+lakehouse = ["deltalake>=1.0", "pyarrow>=15"]
+copilot = ["mcp>=2.3,<3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
