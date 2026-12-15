@@ -29,7 +29,7 @@ Use **Option A**. Notebooks live in [`fabric/notebooks/`](../../fabric/notebooks
 4. **Gold** builds the star schema, runs the rules and the ranking model, and writes the alert tables.
 5. **Timestamps** are written as UTC (`timestamp` in Delta) and read back as naive UTC, so no table needs the newer `timestamp_ntz` feature.
 6. **The package reaches Fabric as a wheel** (`pyproject.toml`), uploaded to the Lakehouse `Files/packages/` folder and installed by the first cell of each notebook.
-7. **Warehouse load** is [`03_load_gold.sql`](../../sql/fabric-warehouse/03_load_gold.sql): delete and re-insert each Gold table from the Lakehouse SQL endpoint in one transaction.
+7. **Warehouse load** is [`load/load_gold.sql`](../../sql/fabric-warehouse/load/load_gold.sql): delete and re-insert each Gold table from the Lakehouse SQL endpoint in one transaction.
 8. **Tested locally.** A test runs each notebook's cells in order with the Lakehouse path pointed at a temporary folder, then compares the Delta tables with the batch build.
 
 ## Consequences

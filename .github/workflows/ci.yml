@@ -51,6 +51,14 @@ jobs:
       - name: Stream alerts must equal batch alerts
         run: python scripts/detect_stream.py --check-against data/alerts/alerts.csv.gz
 
+      - name: Fabric notebooks run Bronze → Silver → Gold on local Delta tables
+        run: python scripts/run_notebooks.py
+
+      - name: Build the wheel the notebooks install
+        run: |
+          pip wheel . --no-deps --quiet -w dist
+          ls dist/sentinelbank-0.1.0-py3-none-any.whl
+
       - name: Copilot MCP server works over stdio
         run: python scripts/copilot_smoke_test.py
 

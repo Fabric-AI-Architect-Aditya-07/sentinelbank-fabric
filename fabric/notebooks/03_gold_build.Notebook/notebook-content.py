@@ -14,7 +14,7 @@
 
 # # Gold: star schema, rule alerts and ML ranking
 # 
-# Builds the Gold star schema, runs the detection rules (ADR-003) and ranks their alerts with the model (ADR-005), then writes every `gold_*` table. `sql/fabric-warehouse/03_load_gold.sql` copies them into the Warehouse.
+# Builds the Gold star schema, runs the detection rules (ADR-003) and ranks their alerts with the model (ADR-005), then writes every `gold_*` table. `sql/fabric-warehouse/load/load_gold.sql` copies them into the Warehouse.
 # 
 # Attach the SentinelBank Lakehouse as the default Lakehouse before running.
 
